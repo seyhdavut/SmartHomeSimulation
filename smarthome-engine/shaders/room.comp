@@ -1,0 +1,24 @@
+#version 450
+// Offscreen 3D ray-box renderer; one invocation per pixel. No ray-tracing extension needed.
+layout(local_size_x=8,local_size_y=8) in;
+layout(std430,set=0,binding=0) readonly buffer SceneData { float a[]; } scene;
+layout(std430,set=0,binding=1) writeonly buffer Pixels { uint rgba[]; } pixels;
+vec3 read3(int i){return vec3(scene.a[i],scene.a[i+1],scene.a[i+2]);}
+float intersectBox(vec3 o,vec3 d,vec3 lo,vec3 hi,out vec3 normal){
+ float nearT=0.0,farT=1e20;normal=vec3(0,1,0);
+ for(int k=0;k<3;k++){
+  if(abs(d[k])<1e-6){if(o[k]<lo[k]||o[k]>hi[k])return -1.0;continue;}
+  float t0=(lo[k]-o[k])/d[k],t1=(hi[k]-o[k])/d[k];
+  float entry=min(t0,t1);if(entry>nearT){nearT=entry;normal=vec3(0);normal[k]=d[k]>0?-1:1;}
+  farT=min(farT,max(t0,t1));if(farT<nearT)return -1.0;
+ }
+ return nearT;
+}
+void main(){
+ uvec2 p=gl_GlobalInvocationID.xy;uint w=uint(scene.a[0]),h=uint(scene.a[1]);if(p.x>=w||p.y>=h)return;
+ int n=int(scene.a[2]);float scale=scene.a[3];vec3 eye=read3(4),right=read3(8),up=read3(12),forward=read3(16);
+ vec2 uv=(vec2(p)+0.5)/vec2(w,h)*2.0-1.0;uv.y=-uv.y;uv.x*=float(w)/float(h);
+ vec3 ray=normalize(forward+scale*(uv.x*right+uv.y*up));vec3 color=vec3(.12,.16,.21);float best=1e20;
+ for(int i=0;i<n;i++){int j=20+i*12;vec3 normal;float t=intersectBox(eye,ray,read3(j),read3(j+4),normal);if(t>=0&&t<best){best=t;float shade=.55+.45*max(0.0,dot(normal,normalize(vec3(.6,1,.7))));color=read3(j+8)*shade;}}
+ uvec3 rgb=uvec3(clamp(color,0.0,1.0)*255.0+.5);pixels.rgba[p.y*w+p.x]=0xff000000u|(rgb.r<<16)|(rgb.g<<8)|rgb.b;
+}
