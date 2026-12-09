@@ -36,6 +36,8 @@ public final class Simulation {
   }
 
   private void event(String type, String text) {
+    if (type.equals("COMMAND"))
+      commands++;
     events.addLast(new Event(second, type, text));
     while (events.size() > 500)
       events.removeFirst();
@@ -193,8 +195,55 @@ public final class Simulation {
     second += STEP;
   }
 
+  public record Cond(String metric, double threshold, boolean above, boolean and) {
+  }
+
+  private final Map<String, Cond> extra = new HashMap<>();
+  private double noise;
+  private long commands;
+
+  public synchronized void extraCond(String ruleId, Cond c) {
+    if (c == null)
+      extra.remove(ruleId);
+    else
+      extra.put(ruleId, c);
+  }
+
+  public synchronized void replaceExtras(Map<String, Cond> m) {
+    extra.clear();
+    extra.putAll(m);
+  }
+
+  public synchronized Map<String, Cond> extras() {
+    return new HashMap<>(extra);
+  }
+
+  public synchronized void sensorNoise(double sigma) {
+    if (!(sigma >= 0 && sigma <= 5))
+      throw new IllegalArgumentException("sigma");
+    noise = sigma;
+  }
+
+  public synchronized long commandCount() {
+    return commands;
+  }
+
   private boolean matches(Rule r, Room room) {
-    return r.above() ? room.temperature() > r.threshold() : room.temperature() < r.threshold();
+    boolean a = r.above() ? room.temperature() > r.threshold() : room.temperature() < r.threshold();
+    Cond c = extra.get(r.id());
+    if (c == null)
+      return a;
+    double v = switch (c.metric()) {
+      case "HUMIDITY" -> room.humidity();
+      case "CO2" -> room.co2();
+      default -> room.lux();
+    };
+    boolean b = c.above() ? v > c.threshold() : v < c.threshold();
+    return c.and() ? a && b : a || b;
+  }
+
+  private double noisy(Device d, double v) {
+    return noise > 0 ? v + noise * new Random(second * 1000003L + d.id().hashCode()).nextGaussian() : v;
   }
 
   public synchronized Snapshot snapshot() {
@@ -220,7 +269,7 @@ public final class Simulation {
           continue;
         }
       }
-      readings.add(new Reading(d.id(), r.id(), u, v, !d.failed() && d.online()));
+      readings.add(new Reading(d.id(), r.id(), u, noisy(d, v), !d.failed() && d.online()));
     }
     return new Snapshot(second, environment, new ArrayList<>(rooms.values()), new ArrayList<>(devices.values()),
         new ArrayList<>(rules.values()), readings, new ArrayList<>(events));
