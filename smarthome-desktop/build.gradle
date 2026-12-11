@@ -1,0 +1,13 @@
+// Önce motoru derleyin:  (cd ../smarthome-engine && gradle classes)
+// Başka konum için:       gradle run -PengineDir=C:/yol/smarthome-engine
+plugins { id 'java'; id 'application' }
+def engineDir = providers.gradleProperty('engineDir').orElse('../smarthome-engine').get()
+java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
+sourceSets { main { java.srcDirs = ['src/desktop/java'] } }
+dependencies {
+ implementation files("${engineDir}/build/classes/java/main")
+ implementation fileTree(dir: "${engineDir}/lib", include: '*.jar')
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+application { mainClass = 'smarthome.Main'; applicationDefaultJvmArgs = ['--enable-native-access=ALL-UNNAMED'] }
+tasks.named('run', JavaExec) { args '--cpu' }
