@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "stages": ["sensor", "algorithm", "command", "metrics"],
+  "controller": { "id": "manual", "parameters": {} },
+  "route": { "id": "row-sweep", "parameters": {} },
+  "obstacles": [{ "roomId": "living", "x": 1.7, "z": 1.05, "width": 0.8, "depth": 1.8 }],
+  "rules": [
+    {
+      "id": "comfort", "priority": 20,
+      "when": { "op": "and", "items": [
+        { "op": "test", "source": "sensor", "id": "probe", "metric": "value", "compare": "gt", "value": 25 },
+        { "op": "or", "items": [
+          { "op": "test", "source": "room", "id": "living", "metric": "humidity", "compare": "gt", "value": 65 },
+          { "op": "test", "source": "room", "id": "living", "metric": "co2", "compare": "gt", "value": 850 }
+        ] }
+      ] },
+      "actions": [{ "deviceId": "lamp", "power": true, "setpoint": 22 }]
+    },
+    {
+      "id": "ventilation-chain", "priority": 10,
+      "when": { "op": "test", "source": "device", "id": "lamp", "metric": "on", "state": true },
+      "actions": [{ "deviceId": "fan", "power": true, "fan": 0.65 }]
+    }
+  ]
+}
