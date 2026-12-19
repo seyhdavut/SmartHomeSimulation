@@ -9,7 +9,7 @@ New-Item -ItemType Directory -Force build/manual,build/shaders | Out-Null
 if($LASTEXITCODE -ne 0){throw 'Shader compilation failed'}
 & "$env:VULKAN_SDK\Bin\spirv-val.exe" --target-env vulkan1.3 build/shaders/room.comp.spv
 if($LASTEXITCODE -ne 0){throw 'Shader validation failed'}
-$files=@(Get-ChildItem src/main/java,src/vulkan/java,src/test/java -Recurse -Filter *.java | ForEach-Object {$_.FullName})
+$files=@(Get-ChildItem src/main/java,src/vulkan/java,legacy/src/Simulation/Weather,src/test/java -Recurse -Filter *.java | ForEach-Object {$_.FullName})
 & javac --release 21 -encoding UTF-8 -cp 'lib/*' -d build/manual $files
 if($LASTEXITCODE -ne 0){throw 'Java compilation failed'}
 & java '-Djava.awt.headless=true' -cp 'build/manual;lib/*' smarthome.CoreTest plugins/example-controller.jar
