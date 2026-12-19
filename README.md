@@ -1,68 +1,68 @@
 # Smart Home Simulation
 
-Akıllı ev simülasyonu. Depo dört proje içerir.
+A smart home simulation. The repository contains four projects.
 
-| Klasör | İçerik | Bağımlılık |
+| Folder | Contents | Depends on |
 | --- | --- | --- |
-| [smarthome-engine](smarthome-engine) | Java simülasyon çekirdeği, fizik, SQLite, CPU ve Vulkan render | Yok |
-| [smarthome-desktop](smarthome-desktop) | Swing masaüstü arayüzü | smarthome-engine |
-| [smarthome-studio](smarthome-studio) | React ve Node web arayüzü | smarthome-engine |
-| [smarthome-legacy](smarthome-legacy) | Tasarım desenleriyle yazılmış ilk Swing uygulaması | Yok |
+| [smarthome-engine](smarthome-engine) | Java simulation core, physics, SQLite, CPU and Vulkan rendering | Nothing |
+| [smarthome-desktop](smarthome-desktop) | Swing desktop interface | smarthome-engine |
+| [smarthome-studio](smarthome-studio) | React and Node web interface | smarthome-engine |
+| [smarthome-legacy](smarthome-legacy) | The first Swing application, built with design patterns | Nothing |
 
-Desktop ve Studio, motoru yan klasörde (`../smarthome-engine`) arar. Klasör düzenini değiştirmeyin.
+Desktop and Studio look for the engine in the sibling folder (`../smarthome-engine`). Keep the folder layout as it is.
 
-## Gelişim süreci
+## Development history
 
-İlk olarak legacy sürümü yaptık, diğer projeler ondan gelişti.
+We built the legacy version first; the other projects evolved from it.
 
-1. **smarthome-legacy:** İlk sürüm. Tasarım desenleriyle yazılmış Swing uygulaması.
-2. **smarthome-engine:** Simülasyon çekirdeği, fizik, veritabanı ve render ile yeniden yapılandırıldı.
-3. **smarthome-desktop:** Yeni motoru kullanan masaüstü arayüzü.
-4. **smarthome-studio:** Aynı motoru kullanan web arayüzü.
+1. **smarthome-legacy:** The first version. A Swing application written with design patterns.
+2. **smarthome-engine:** Restructured around a simulation core, physics, database and rendering.
+3. **smarthome-desktop:** A desktop interface on top of the new engine.
+4. **smarthome-studio:** A web interface on top of the same engine.
 
-## Gereksinimler
+## Requirements
 
-- JDK 21 veya üzeri
-- Node.js 24.14 veya üzeri (yalnız Studio)
-- Vulkan SDK ve Vulkan 1.3 destekli ekran kartı (yalnız Vulkan modu)
+- JDK 21 or newer
+- Node.js 24.14 or newer (Studio only)
+- Vulkan SDK and a GPU with Vulkan 1.3 support (Vulkan mode only)
 
-## Çalıştırma (Windows PowerShell)
+## Running (Windows PowerShell)
 
-Komutlar depo kökünden başlar.
+Commands are run from the repository root.
 
-Motoru derleme ve testler:
+Build the engine and run its tests:
 
 ```powershell
 .\smarthome-engine\build-core.ps1
 ```
 
-Masaüstü arayüzü (CPU modu):
+Desktop interface (CPU mode):
 
 ```powershell
 .\smarthome-desktop\run-cpu.ps1
 ```
 
-Web arayüzü:
+Web interface:
 
 ```powershell
 .\smarthome-studio\start.bat
 ```
 
-İlk uygulama:
+First application:
 
 ```powershell
 .\smarthome-legacy\run.ps1
 ```
 
-PowerShell betik çalıştırmayı engellerse komutun başına `powershell -ExecutionPolicy Bypass -File` ekleyin.
+If PowerShell blocks scripts, prefix the command with `powershell -ExecutionPolicy Bypass -File`.
 
-## Ekip
+## Team
 
-| Üye | Ana alan |
+| Member | Main area |
 | --- | --- |
-| [alialperenocakdan](https://github.com/alialperenocakdan) | Arayüz |
-| [seyhdavut](https://github.com/seyhdavut) | Motor |
-| [ugur-baki](https://github.com/ugur-baki) | Motor |
-| [BirMuhendis](https://github.com/BirMuhendis) | Render |
+| [alialperenocakdan](https://github.com/alialperenocakdan) | Interface |
+| [seyhdavut](https://github.com/seyhdavut) | Engine |
+| [ugur-baki](https://github.com/ugur-baki) | Engine |
+| [BirMuhendis](https://github.com/BirMuhendis) | Rendering |
 
-Her projenin ayrıntıları kendi klasöründeki README dosyasındadır.
+See the README in each project folder for details.
