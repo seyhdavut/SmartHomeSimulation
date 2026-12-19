@@ -4,8 +4,9 @@ Java simulation core and experimental Vulkan compute backend. It does not depend
 
 | Directory | Contents |
 | --- | --- |
-| `src/main/java/smarthome/{core,physics,weather,persistence,render,sdk}` | Simulation, physics, weather data, SQLite, CPU rendering, plugin SDK |
+| `src/main/java/smarthome/{core,physics,persistence,render,sdk}` | Simulation, physics, weather data, SQLite, CPU rendering, plugin SDK |
 | `src/main/java/smarthome/web` | Studio's Java worker process (JSON Lines). Studio runs it from `build/web/classes` |
+| `legacy/src/Simulation/Weather` | Historical weather data used by the core |
 | `src/vulkan/java`, `shaders/` | LWJGL / Vulkan rendering and the `room.comp` shader |
 | `src/test/java` | `CoreTest` |
 | `examples/plugin`, `plugins/` | Sample control plugin written with the SDK |

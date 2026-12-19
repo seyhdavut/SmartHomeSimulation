@@ -1,7 +1,7 @@
 plugins { id 'java' }
 repositories { mavenCentral() }
 java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
-sourceSets { main { java.srcDirs = ['src/main/java', 'src/vulkan/java'] } }
+sourceSets { main { java.srcDirs = ['src/main/java', 'src/vulkan/java', 'legacy/src/Simulation/Weather'] } }
 
 def lwjglVersion = '3.3.6'
 def os = System.getProperty('os.name').toLowerCase()
