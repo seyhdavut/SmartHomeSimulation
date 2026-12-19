@@ -1,4 +1,4 @@
-package smarthome.weather;
+package Simulation.Weather;
 
 public class WeatherData {
     public double temperature;

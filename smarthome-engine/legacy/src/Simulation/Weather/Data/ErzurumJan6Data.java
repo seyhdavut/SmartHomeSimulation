@@ -1,6 +1,7 @@
-package smarthome.weather;
+package Simulation.Weather.Data;
 
 import java.util.TreeMap;
+import Simulation.Weather.*;
 
 public class ErzurumJan6Data implements WeatherSource {
     

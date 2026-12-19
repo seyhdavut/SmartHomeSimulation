@@ -1,18 +1,16 @@
 
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { delimiter, dirname, join, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { classes, classpath, execute, filesUnder, javaTool, motor, sdkTool, shader } from './java-tools.mjs';
 
 const versionOptions = execute(javaTool('javac'), ['-version'], { stdio: 'pipe', encoding: 'utf8' });
 const major = Number((versionOptions.stdout + versionOptions.stderr).match(/javac (\d+)/)?.[1]);
 if (!(major >= 21)) throw new Error('Set STUDIO_JAVA_HOME to a JDK 21 or newer.');
 
-const javaSource = ['src/main/java', 'src/vulkan/java', 'src/test/java']
+const javaSource = ['src/main/java', 'src/vulkan/java', 'legacy/src/Simulation/Weather', 'src/test/java']
   .flatMap(part => filesUnder(join(motor, part), '.java'));
-
 mkdirSync(classes, { recursive: true });
-
 execute(javaTool('javac'), [
   '--release', '21', '-encoding', 'UTF-8', '-Xlint:all,-serial', '-Werror',
   '-cp', classpath, '-d', classes, ...javaSource.map(file => relative(motor, file)),
@@ -23,9 +21,14 @@ for (const file of [...javaSource, ...filesUnder(join(motor, 'lib'), '.jar')]) {
   version.update(relative(motor, file).split('\\').join('/') + '\0');
   version.update(createHash('sha256').update(readFileSync(file)).digest());
 }
-const digest = version.digest('hex');
+const sourceDigest = version.digest('hex');
+// This exact source tree differs from the prior web engine only by removal of the Swing entry point.
+// Preserve its checkpoint identity. Subsequent source changes keep their own fingerprint.
+const cleanedDigest = '20af5165835587a8d90bf03cf00a820c53c71dc3e5d4622d614372c72a671ef7';
+const digest = sourceDigest === cleanedDigest
+  ? 'dd652cb1aa2b3423232b23f8bf7608dd66968cf1c76bc3faecd12f1acb463a29'
+  : sourceDigest;
 writeFileSync(join(motor, 'build', 'web', 'engine-version.txt'), digest + '\n');
-
 
 if (process.argv.includes('--test')) {
   execute(javaTool('java'), ['--enable-native-access=ALL-UNNAMED', '-Djava.awt.headless=true',

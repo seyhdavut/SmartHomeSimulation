@@ -1,4 +1,4 @@
-package smarthome.weather;
+package Simulation.Weather;
 
 public interface WeatherSource {
     // Saat ve dakikayı ver, bana o anki hava durumunu söyle

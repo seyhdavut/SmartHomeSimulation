@@ -3,7 +3,7 @@ package smarthome.core;
 import smarthome.core.Model.*;
 import smarthome.physics.Thermal;
 import smarthome.sdk.*;
-import smarthome.weather.ErzurumJan6Data;
+import Simulation.Weather.Data.ErzurumJan6Data;
 
 import java.util.*;
 
