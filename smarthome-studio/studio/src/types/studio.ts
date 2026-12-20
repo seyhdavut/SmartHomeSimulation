@@ -1,4 +1,4 @@
-import type { Measurement, ProductModel, VacuumReport } from '../domain/experiment';
+import type { Measurement, ProductModel, RoomField, VacuumReport } from '../domain/experiment';
 
 export enum StudioModule {
   BLUEPRINT = 'blueprint',
@@ -56,6 +56,8 @@ export interface Room {
   airflowAch: number; // air changes per hour
   occupantCount: number;
   thermalFluxWatts: number;
+  /** Per-cell temperature/humidity/lux/airflow grid computed by the Java engine; absent until the first frame arrives. */
+  field?: RoomField;
 }
 
 export interface WallPortal {
@@ -141,6 +143,8 @@ export interface VulkanRenderConfig {
   thermalHeatmapPass: boolean;
   airflowVectorPass: boolean;
   co2DispersionPass: boolean;
+  humidityFieldPass: boolean;
+  lightFieldPass: boolean;
   wallOcclusionCulling: boolean;
   presentMode: 'FIFO' | 'MAILBOX' | 'IMMEDIATE';
   colorFormat: 'VK_FORMAT_R16G16B16A16_SFLOAT' | 'VK_FORMAT_B8G8R8A8_SRGB';

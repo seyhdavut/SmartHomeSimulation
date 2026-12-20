@@ -26,12 +26,13 @@ export function sceneFromDefinition(input: ExperimentDefinition): Scene {
 export function applyFrame(scene: Scene, frame: EngineFrame): Scene {
   const rooms = new Map(frame.rooms.map(room => [room.id, room]));
   const devices = new Map(frame.devices.map(device => [device.id, device]));
+  const fields = new Map(frame.fields.map(field => [field.roomId, field]));
   return {
     ...scene,
     rooms: scene.rooms.map(room => {
       const sample = rooms.get(room.id);
       return sample ? { ...room, currentTempC: sample.temperatureC, humidityPct: sample.humidityPct,
-        co2Ppm: sample.co2Ppm, airflowAch: sample.airflowAch } : room;
+        co2Ppm: sample.co2Ppm, airflowAch: sample.airflowAch, field: fields.get(room.id) } : room;
     }),
     devices: scene.devices.map(device => {
       const sample = devices.get(device.id);

@@ -26,26 +26,38 @@ interface PhysicsViewportProps {
   connection: BackendConnectionState;
   authToken: string;
   runId?: string;
+  /** Fixed 3D engine, chosen once in Settings → Rendering and enforced server-side; cannot be toggled per click. */
+  engineMode: 'three_3d' | 'vulkan_pipeline';
   viewMode?: RenderViewMode;
   onChangeViewMode?: (mode: RenderViewMode) => void;
   onUpdateEnv: (patch: Partial<EnvironmentConfig>) => void;
   onUpdateVulkan: (patch: Partial<VulkanRenderConfig>) => void;
 }
 
-function tempToThermalColor(tempC: number): string {
+function tempToThermalColor(tempC: number, alpha = 0.55): string {
   const t = Math.max(0, Math.min(1, (tempC - 12) / 18));
   if (t < 0.5) {
     const k = t * 2;
     const r = Math.round(28 + k * (16 - 28));
     const g = Math.round(78 + k * (152 - 78));
     const b = Math.round(168 + k * (129 - 168));
-    return `rgba(${r}, ${g}, ${b}, 0.55)`;
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
   }
   const k = (t - 0.5) * 2;
   const r = Math.round(16 + k * (220 - 16));
   const g = Math.round(152 + k * (68 - 152));
   const b = Math.round(129 + k * (38 - 129));
-  return `rgba(${r}, ${g}, ${b}, 0.58)`;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function humidityOverlayColor(humidityPct: number): string {
+  const alpha = Math.min(0.4, Math.max(0.04, (humidityPct - 30) / 140));
+  return `rgba(14, 165, 233, ${alpha})`;
+}
+
+function luxOverlayColor(lux: number): string {
+  const alpha = Math.min(0.42, Math.max(0.03, (lux - 80) / 900));
+  return `rgba(250, 204, 21, ${alpha})`;
 }
 
 export const PhysicsViewport: React.FC<PhysicsViewportProps> = ({
@@ -59,13 +71,14 @@ export const PhysicsViewport: React.FC<PhysicsViewportProps> = ({
   connection,
   authToken,
   runId,
+  engineMode,
   viewMode: controlledViewMode,
   onChangeViewMode,
   onUpdateEnv,
   onUpdateVulkan,
 }) => {
   const { t, themeSpec } = usePreferences();
-  const [internalViewMode, setInternalViewMode] = useState<RenderViewMode>('three_3d');
+  const [internalViewMode, setInternalViewMode] = useState<RenderViewMode>(engineMode);
   const viewMode = controlledViewMode ?? internalViewMode;
   const setViewMode = (mode: RenderViewMode) => {
     setInternalViewMode(mode);
@@ -121,7 +134,18 @@ export const PhysicsViewport: React.FC<PhysicsViewportProps> = ({
         const rw = room.width * scale;
         const rh = room.height * scale;
 
-        if (vulkanConfig.thermalHeatmapPass) {
+        const field = room.field;
+        if (vulkanConfig.thermalHeatmapPass && field) {
+          const cellW = rw / field.cols;
+          const cellH = rh / field.rows;
+          for (let row = 0; row < field.rows; row += 1) {
+            for (let col = 0; col < field.cols; col += 1) {
+              const cell = field.cells[row * field.cols + col];
+              ctx.fillStyle = tempToThermalColor(cell.tempC);
+              ctx.fillRect(rx + col * cellW, ry + row * cellH, cellW + 0.5, cellH + 0.5);
+            }
+          }
+        } else if (vulkanConfig.thermalHeatmapPass) {
           const grad = ctx.createRadialGradient(
             rx + rw * 0.5,
             ry + rh * 0.5,
@@ -143,6 +167,30 @@ export const PhysicsViewport: React.FC<PhysicsViewportProps> = ({
           const co2Alpha = Math.min(0.45, Math.max(0.04, (room.co2Ppm - 400) / 1400));
           ctx.fillStyle = `rgba(245, 158, 11, ${co2Alpha})`;
           ctx.fillRect(rx, ry, rw, rh);
+        }
+
+        if (vulkanConfig.humidityFieldPass && field) {
+          const cellW = rw / field.cols;
+          const cellH = rh / field.rows;
+          for (let row = 0; row < field.rows; row += 1) {
+            for (let col = 0; col < field.cols; col += 1) {
+              const cell = field.cells[row * field.cols + col];
+              ctx.fillStyle = humidityOverlayColor(cell.humidityPct);
+              ctx.fillRect(rx + col * cellW, ry + row * cellH, cellW + 0.5, cellH + 0.5);
+            }
+          }
+        }
+
+        if (vulkanConfig.lightFieldPass && field) {
+          const cellW = rw / field.cols;
+          const cellH = rh / field.rows;
+          for (let row = 0; row < field.rows; row += 1) {
+            for (let col = 0; col < field.cols; col += 1) {
+              const cell = field.cells[row * field.cols + col];
+              ctx.fillStyle = luxOverlayColor(cell.lux);
+              ctx.fillRect(rx + col * cellW, ry + row * cellH, cellW + 0.5, cellH + 0.5);
+            }
+          }
         }
 
         ctx.strokeStyle = themeSpec.isLight
@@ -175,6 +223,38 @@ export const PhysicsViewport: React.FC<PhysicsViewportProps> = ({
       if (vulkanConfig.airflowVectorPass) {
         ctx.strokeStyle = themeSpec.accentHex;
         ctx.fillStyle = themeSpec.accentHex;
+        ctx.shadowBlur = 0;
+        ctx.lineWidth = 1.25;
+
+        for (const room of rooms) {
+          if (!room.field) continue;
+          const rx = ox + room.x * scale;
+          const ry = oy + room.y * scale;
+          const rw = room.width * scale;
+          const rh = room.height * scale;
+          const cellW = rw / room.field.cols;
+          const cellH = rh / room.field.rows;
+          for (let row = 0; row < room.field.rows; row += 1) {
+            for (let col = 0; col < room.field.cols; col += 1) {
+              const cell = room.field.cells[row * room.field.cols + col];
+              const speed = Math.hypot(cell.vx, cell.vz);
+              if (speed < 0.05) continue;
+              const cx = rx + (col + 0.5) * cellW;
+              const cy = ry + (row + 0.5) * cellH;
+              const length = Math.min(cellW, cellH) * 0.45 * Math.min(1, speed / 2);
+              const dx = (cell.vx / speed) * length;
+              const dy = (cell.vz / speed) * length;
+              ctx.beginPath();
+              ctx.moveTo(cx - dx, cy - dy);
+              ctx.lineTo(cx + dx, cy + dy);
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.arc(cx + dx, cy + dy, 1.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+
         ctx.shadowColor = themeSpec.accentHex;
         ctx.shadowBlur = 8;
         ctx.lineWidth = 1.75;
@@ -350,6 +430,8 @@ export const PhysicsViewport: React.FC<PhysicsViewportProps> = ({
                 { key: 'thermalHeatmapPass', label: t.physics.passes.thermalHeatmapPass },
                 { key: 'airflowVectorPass', label: t.physics.passes.airflowVectorPass },
                 { key: 'co2DispersionPass', label: t.physics.passes.co2DispersionPass },
+                { key: 'humidityFieldPass', label: t.physics.passes.humidityFieldPass },
+                { key: 'lightFieldPass', label: t.physics.passes.lightFieldPass },
                 { key: 'wallOcclusionCulling', label: t.physics.passes.wallOcclusionCulling },
               ] as const
             ).map((item) => (
@@ -410,31 +492,33 @@ export const PhysicsViewport: React.FC<PhysicsViewportProps> = ({
           </div>
         </div>
 
-        {/* Live Java Vulkan Render Pipeline Summary Card */}
-        <div className="pt-4 border-t border-slate-300/70 dark:border-slate-800">
-          <div className="studio-glass-card rounded-xl border p-3 space-y-2 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-fuchsia-600 dark:text-fuchsia-300 flex items-center gap-1.5">
-                <Cpu className="w-3.5 h-3.5" />
-                {t.physics.javaVulkanGraph}
-              </span>
-              <span className={`font-mono text-[10px] ${themeSpec.accentTextClass}`}>
-                {vulkanSummary.commandBufferHash}
-              </span>
+        {/* Live Java Vulkan Render Pipeline Summary Card (only when Vulkan is the active engine) */}
+        {engineMode === 'vulkan_pipeline' && (
+          <div className="pt-4 border-t border-slate-300/70 dark:border-slate-800">
+            <div className="studio-glass-card rounded-xl border p-3 space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-fuchsia-600 dark:text-fuchsia-300 flex items-center gap-1.5">
+                  <Cpu className="w-3.5 h-3.5" />
+                  {t.physics.javaVulkanGraph}
+                </span>
+                <span className={`font-mono text-[10px] ${themeSpec.accentTextClass}`}>
+                  {vulkanSummary.commandBufferHash}
+                </span>
+              </div>
+              <div className="flex justify-between text-[11px] font-mono text-slate-600 dark:text-slate-400 tabular-nums">
+                <span>{vulkanSummary.totalFrameTimeUs} µs</span>
+                <span>{vulkanSummary.vramEstimateMb.toFixed(1)} MB VRAM</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewMode('vulkan_pipeline')}
+                className="w-full py-1.5 rounded-lg border border-fuchsia-500/40 bg-fuchsia-500/15 hover:bg-fuchsia-500/25 text-fuchsia-700 dark:text-fuchsia-200 font-medium text-[11px] transition-colors"
+              >
+                {t.physics.inspectVulkan}
+              </button>
             </div>
-            <div className="flex justify-between text-[11px] font-mono text-slate-600 dark:text-slate-400 tabular-nums">
-              <span>{vulkanSummary.totalFrameTimeUs} µs</span>
-              <span>{vulkanSummary.vramEstimateMb.toFixed(1)} MB VRAM</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setViewMode('vulkan_pipeline')}
-              className="w-full py-1.5 rounded-lg border border-fuchsia-500/40 bg-fuchsia-500/15 hover:bg-fuchsia-500/25 text-fuchsia-700 dark:text-fuchsia-200 font-medium text-[11px] transition-colors"
-            >
-              {t.physics.inspectVulkan}
-            </button>
           </div>
-        </div>
+        )}
       </aside>
 
       {/* Main Render Pipeline Stage + Bottom Telemetry Chart */}
@@ -445,31 +529,16 @@ export const PhysicsViewport: React.FC<PhysicsViewportProps> = ({
             <button
               type="button"
               role="tab"
-              aria-selected={viewMode === 'three_3d'}
-              onClick={() => setViewMode('three_3d')}
+              aria-selected={viewMode === engineMode}
+              onClick={() => setViewMode(engineMode)}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border ${
-                viewMode === 'three_3d'
+                viewMode === engineMode
                   ? themeSpec.chipActiveClass
                   : 'border-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
               }`}
             >
-              <Box className="w-3.5 h-3.5" />
-              <span>{t.physics.views.three_3d}</span>
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'vulkan_pipeline'}
-              onClick={() => setViewMode('vulkan_pipeline')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border ${
-                viewMode === 'vulkan_pipeline'
-                  ? themeSpec.chipActiveClass
-                  : 'border-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
-              }`}
-            >
-              <Cpu className="w-3.5 h-3.5" />
-              <span>{t.physics.views.vulkan_pipeline}</span>
+              {engineMode === 'vulkan_pipeline' ? <Cpu className="w-3.5 h-3.5" /> : <Box className="w-3.5 h-3.5" />}
+              <span>{t.physics.views[engineMode]}</span>
             </button>
 
             <button

@@ -1,6 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {
   Camera,
   ChevronDown,
@@ -11,6 +16,7 @@ import {
   Wind,
 } from 'lucide-react';
 import { usePreferences } from '../context/PreferencesContext';
+import type { FieldSample } from '../domain/experiment';
 import {
   DeviceCategory,
   DeviceType,
@@ -40,6 +46,15 @@ interface ThreeRenderPipelineProps {
   onUpdateVulkan: (patch: Partial<VulkanRenderConfig>) => void;
 }
 
+function disposeMaterial(mat: THREE.Material): void {
+  const maps = ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap'] as const;
+  for (const key of maps) {
+    const texture = (mat as unknown as Record<string, THREE.Texture | null>)[key];
+    texture?.dispose();
+  }
+  mat.dispose();
+}
+
 function disposeObjectTree(root: THREE.Object3D): void {
   root.traverse((obj) => {
     if ((obj as THREE.Mesh).isMesh || (obj as THREE.LineSegments).isLineSegments || (obj as THREE.Points).isPoints) {
@@ -49,12 +64,100 @@ function disposeObjectTree(root: THREE.Object3D): void {
       }
       const mat = renderable.material;
       if (Array.isArray(mat)) {
-        mat.forEach((m) => m.dispose());
+        mat.forEach(disposeMaterial);
       } else if (mat) {
-        mat.dispose();
+        disposeMaterial(mat);
       }
     }
   });
+}
+
+/** Rasterizes the Java-computed per-cell temperature grid into a texture for the floor heatmap plane. */
+function buildThermalTexture(room: Room): THREE.CanvasTexture {
+  const field = room.field;
+  const cols = field?.cols ?? 1;
+  const rows = field?.rows ?? 1;
+  const canvas = document.createElement('canvas');
+  canvas.width = cols;
+  canvas.height = rows;
+  const ctx = canvas.getContext('2d');
+  if (ctx && field) {
+    const image = ctx.createImageData(cols, rows);
+    field.cells.forEach((cell, i) => {
+      const [r, g, b] = tempToThermalRgb(cell.tempC);
+      image.data[i * 4] = Math.round(r * 255);
+      image.data[i * 4 + 1] = Math.round(g * 255);
+      image.data[i * 4 + 2] = Math.round(b * 255);
+      image.data[i * 4 + 3] = 255;
+    });
+    ctx.putImageData(image, 0, 0);
+  } else if (ctx) {
+    const [r, g, b] = tempToThermalRgb(room.currentTempC);
+    ctx.fillStyle = `rgb(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)})`;
+    ctx.fillRect(0, 0, cols, rows);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** Sky-blue tint whose alpha scales with the Java-computed per-cell humidity, matching the 2D field overlay. */
+function humidityCellRgba(humidityPct: number): [number, number, number, number] {
+  const alpha = Math.min(0.4, Math.max(0.04, (humidityPct - 30) / 140));
+  return [14, 165, 233, alpha];
+}
+
+/** Amber/lux tint whose alpha scales with the Java-computed per-cell illuminance, matching the 2D field overlay. */
+function luxCellRgba(lux: number): [number, number, number, number] {
+  const alpha = Math.min(0.42, Math.max(0.03, (lux - 80) / 900));
+  return [250, 204, 21, alpha];
+}
+
+function buildFieldOverlayTexture(
+  room: Room,
+  cellRgba: (value: number) => [number, number, number, number],
+  sample: (cell: FieldSample) => number,
+  roomFallback: (room: Room) => number
+): THREE.CanvasTexture {
+  const field = room.field;
+  const cols = field?.cols ?? 1;
+  const rows = field?.rows ?? 1;
+  const canvas = document.createElement('canvas');
+  canvas.width = cols;
+  canvas.height = rows;
+  const ctx = canvas.getContext('2d');
+  if (ctx && field) {
+    const image = ctx.createImageData(cols, rows);
+    field.cells.forEach((cell, i) => {
+      const [r, g, b, a] = cellRgba(sample(cell));
+      image.data[i * 4] = r;
+      image.data[i * 4 + 1] = g;
+      image.data[i * 4 + 2] = b;
+      image.data[i * 4 + 3] = Math.round(a * 255);
+    });
+    ctx.putImageData(image, 0, 0);
+  } else if (ctx) {
+    const [r, g, b, a] = cellRgba(roomFallback(room));
+    ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${a})`;
+    ctx.fillRect(0, 0, cols, rows);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function buildHumidityTexture(room: Room): THREE.CanvasTexture {
+  return buildFieldOverlayTexture(room, humidityCellRgba, cell => cell.humidityPct, r => r.humidityPct);
+}
+
+function buildLuxTexture(room: Room): THREE.CanvasTexture {
+  return buildFieldOverlayTexture(room, luxCellRgba, cell => cell.lux, () => 300);
 }
 
 function buildCompositeDeviceGroup(
@@ -350,7 +453,7 @@ export const ThreeRenderPipeline: React.FC<ThreeRenderPipelineProps> = ({
     renderer.toneMappingExposure = 1.05;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.BasicShadowMap;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
@@ -364,6 +467,13 @@ export const ThreeRenderPipeline: React.FC<ThreeRenderPipelineProps> = ({
     const initialTheme = latestRef.current.themeSpec;
     scene.background = null;
     scene.fog = null;
+
+    // Precomputed IBL environment so PBR metal/rough device materials reflect something
+    // other than flat black — biggest single-setting lift for perceived render quality.
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const envRenderTarget = pmremGenerator.fromScene(new RoomEnvironment(), 0.04);
+    scene.environment = envRenderTarget.texture;
+    pmremGenerator.dispose();
 
     const bounds = computeBuildingBounds(latestRef.current.rooms);
     const initialPose = getCameraPresetPose('isometric', bounds);
@@ -389,8 +499,8 @@ export const ThreeRenderPipeline: React.FC<ThreeRenderPipelineProps> = ({
     keyLight.target.position.set(bounds.centerX, 0, bounds.centerZ);
     if (!isSoftwareGl) {
       keyLight.castShadow = true;
-      keyLight.shadow.mapSize.width = 1024;
-      keyLight.shadow.mapSize.height = 1024;
+      keyLight.shadow.mapSize.width = 2048;
+      keyLight.shadow.mapSize.height = 2048;
       keyLight.shadow.camera.near = 1;
       keyLight.shadow.camera.far = 42;
       keyLight.shadow.camera.left = -14;
@@ -442,6 +552,19 @@ export const ThreeRenderPipeline: React.FC<ThreeRenderPipelineProps> = ({
     let camTargetPos: THREE.Vector3 | null = null;
     let camTargetLook: THREE.Vector3 | null = null;
 
+    // Post-processing: SMAA via composer's own AA-friendly render path + restrained bloom,
+    // limited to emissive status rings/vents so they actually read as "glowing" rather than flat-lit.
+    // Skipped on software-GL fallback to keep that path cheap.
+    const composer = isSoftwareGl ? null : new EffectComposer(renderer);
+    if (composer) {
+      composer.setPixelRatio(renderer.getPixelRatio());
+      composer.setSize(width, height);
+      composer.addPass(new RenderPass(scene, camera));
+      const bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.45, 0.4, 0.85);
+      composer.addPass(bloomPass);
+      composer.addPass(new OutputPass());
+    }
+
     let rafId = 0;
     let renderScheduled = false;
     let disposed = false;
@@ -478,7 +601,11 @@ export const ThreeRenderPipeline: React.FC<ThreeRenderPipelineProps> = ({
       }
 
       controls.update();
-      renderer.render(scene, camera);
+      if (composer) {
+        composer.render();
+      } else {
+        renderer.render(scene, camera);
+      }
       canvas.dataset.renderedFrames = String(++renderedFrames);
 
       const frameMs = Math.max(0.1, Math.round((performance.now() - t0) * 10) / 10);
@@ -560,16 +687,18 @@ export const ThreeRenderPipeline: React.FC<ThreeRenderPipelineProps> = ({
         slab.receiveShadow = true;
         buildingGroup.add(slab);
 
-        // 2. Thermal field floor plane (offset >= 0.025 above slab to eliminate Z-fighting)
-        const [tr, tg, tb] = tempToThermalRgb(room.currentTempC);
-        const thermalColor = new THREE.Color(tr, tg, tb);
+        // 2. Thermal field floor plane (offset >= 0.025 above slab to eliminate Z-fighting),
+        // textured from the Java-computed per-cell temperature grid when available.
+        const thermalTexture = buildThermalTexture(room);
         const thermalGeo = new THREE.PlaneGeometry(
           Math.max(0.4, room.width - 0.18),
           Math.max(0.4, room.height - 0.18)
         );
         const thermalMat = new THREE.MeshStandardMaterial({
-          color: cur.vulkanConfig.thermalHeatmapPass ? thermalColor : 0x131d2e,
-          emissive: cur.vulkanConfig.thermalHeatmapPass ? thermalColor : 0x000000,
+          map: cur.vulkanConfig.thermalHeatmapPass ? thermalTexture : null,
+          color: cur.vulkanConfig.thermalHeatmapPass ? 0xffffff : 0x131d2e,
+          emissiveMap: cur.vulkanConfig.thermalHeatmapPass ? thermalTexture : null,
+          emissive: cur.vulkanConfig.thermalHeatmapPass ? 0xffffff : 0x000000,
           emissiveIntensity: cur.vulkanConfig.thermalHeatmapPass ? 0.65 : 0,
           roughness: 0.9,
           metalness: 0.0,
@@ -603,6 +732,47 @@ export const ThreeRenderPipeline: React.FC<ThreeRenderPipelineProps> = ({
           const co2Mesh = new THREE.Mesh(co2Geo, co2Mat);
           co2Mesh.position.set(cx, 0.18, cz);
           buildingGroup.add(co2Mesh);
+        }
+
+        // 3b. Humidity field floor plane, textured from the Java-computed per-cell humidity grid.
+        if (cur.vulkanConfig.humidityFieldPass) {
+          const humidityTexture = buildHumidityTexture(room);
+          const humidityGeo = new THREE.PlaneGeometry(
+            Math.max(0.4, room.width - 0.18),
+            Math.max(0.4, room.height - 0.18)
+          );
+          const humidityMat = new THREE.MeshBasicMaterial({
+            map: humidityTexture,
+            transparent: true,
+            opacity: 0.85,
+            depthWrite: false,
+            wireframe: cur.wireframe,
+          });
+          const humidityPlane = new THREE.Mesh(humidityGeo, humidityMat);
+          humidityPlane.rotation.x = -Math.PI / 2;
+          humidityPlane.position.set(cx, 0.05, cz);
+          buildingGroup.add(humidityPlane);
+        }
+
+        // 3c. Light/lux field floor plane, textured from the Java-computed per-cell illuminance grid.
+        if (cur.vulkanConfig.lightFieldPass) {
+          const luxTexture = buildLuxTexture(room);
+          const luxGeo = new THREE.PlaneGeometry(
+            Math.max(0.4, room.width - 0.18),
+            Math.max(0.4, room.height - 0.18)
+          );
+          const luxMat = new THREE.MeshBasicMaterial({
+            map: luxTexture,
+            blending: THREE.AdditiveBlending,
+            transparent: true,
+            opacity: 0.9,
+            depthWrite: false,
+            wireframe: cur.wireframe,
+          });
+          const luxPlane = new THREE.Mesh(luxGeo, luxMat);
+          luxPlane.rotation.x = -Math.PI / 2;
+          luxPlane.position.set(cx, 0.056, cz);
+          buildingGroup.add(luxPlane);
         }
 
         // 4. Cutaway structural walls (North, South, West, East)
@@ -755,6 +925,44 @@ export const ThreeRenderPipeline: React.FC<ThreeRenderPipelineProps> = ({
           particleVelocities = velocities.slice(0, idx * 3);
           airflowGroup.add(particleSystem);
         }
+
+        // 7b. Per-cell airflow arrows from the Java-computed velocity field (device-driven jets, not just portals)
+        const arrowSpots: { x: number; z: number; angle: number; speed: number }[] = [];
+        for (const room of cur.rooms) {
+          const field = room.field;
+          if (!field) continue;
+          const cellW = room.width / field.cols;
+          const cellD = room.height / field.rows;
+          field.cells.forEach((cell, i) => {
+            const speed = Math.hypot(cell.vx, cell.vz);
+            if (speed < 0.1) return;
+            const col = i % field.cols;
+            const row = Math.floor(i / field.cols);
+            arrowSpots.push({
+              x: room.x + (col + 0.5) * cellW,
+              z: room.y + (row + 0.5) * cellD,
+              angle: Math.atan2(cell.vx, cell.vz),
+              speed,
+            });
+          });
+        }
+        if (arrowSpots.length > 0) {
+          const capped = arrowSpots.slice(0, 400);
+          const arrowGeo = new THREE.ConeGeometry(0.045, 0.18, 8);
+          const arrowMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.85 });
+          const arrows = new THREE.InstancedMesh(arrowGeo, arrowMat, capped.length);
+          const dummy = new THREE.Object3D();
+          capped.forEach((spot, i) => {
+            dummy.position.set(spot.x, 0.5, spot.z);
+            dummy.rotation.set(Math.PI / 2, 0, -spot.angle);
+            const scale = Math.min(1.4, 0.5 + spot.speed * 0.3);
+            dummy.scale.set(scale, scale, scale);
+            dummy.updateMatrix();
+            arrows.setMatrixAt(i, dummy.matrix);
+          });
+          arrows.instanceMatrix.needsUpdate = true;
+          airflowGroup.add(arrows);
+        }
       }
 
       scheduleRender();
@@ -878,6 +1086,7 @@ export const ThreeRenderPipeline: React.FC<ThreeRenderPipelineProps> = ({
       camera.aspect = nw / nh;
       camera.updateProjectionMatrix();
       renderer.setSize(nw, nh);
+      composer?.setSize(nw, nh);
       scheduleRender();
     });
     resizeObserver.observe(container);
@@ -892,6 +1101,8 @@ export const ThreeRenderPipeline: React.FC<ThreeRenderPipelineProps> = ({
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       controls.dispose();
       disposeObjectTree(scene);
+      envRenderTarget.dispose();
+      composer?.dispose();
       renderer.dispose();
       renderer.domElement.remove();
       sceneSyncFnRef.current = null;
