@@ -41,16 +41,13 @@ final class VacuumMotion {
         dock = new Cell(Math.clamp((int) ((device.x() - room.x()) / model.cellMeters()), 0, columns - 1),
                 Math.clamp((int) ((device.y() - room.y()) / model.cellMeters()), 0, rows - 1));
         blocked = blockedCells(room, obstacles);
-        if (blocked.contains(dock))
-            throw new IllegalArgumentException("Vacuum dock is inside an obstacle: " + device.id());
+        if (blocked.contains(dock)) throw new IllegalArgumentException("Vacuum dock is inside an obstacle: " + device.id());
         pathsToDock = pathsFrom(dock);
-        reachable = pathsToDock.keySet().stream().sorted(Comparator.comparingInt(Cell::z).thenComparingInt(Cell::x))
-                .toList();
+        reachable = pathsToDock.keySet().stream().sorted(Comparator.comparingInt(Cell::z).thenComparingInt(Cell::x)).toList();
         cell = dock;
         batteryWh = model.batteryWh();
         status = "docked";
-        if (previous != null)
-            restore(previous);
+        if (previous != null) restore(previous);
     }
 
     void returnToDock() {
@@ -61,12 +58,10 @@ final class VacuumMotion {
     }
 
     void step(Model.Device device, VacuumRoute route, Map<String, Double> parameters) {
-        if (!device.on() || device.failed() || status.equals("stranded") || status.equals("complete"))
-            return;
+        if (!device.on() || device.failed() || status.equals("stranded") || status.equals("complete")) return;
         if (status.equals("charging")) {
             batteryWh = Math.min(model.batteryWh(), batteryWh + Math.max(10, device.watts() * .8) / 3600);
-            if (batteryWh >= model.batteryWh())
-                status = "docked";
+            if (batteryWh >= model.batteryWh()) status = "docked";
             return;
         }
         double usage = device.watts() / 3600;
@@ -74,12 +69,10 @@ final class VacuumMotion {
             status = cell.equals(dock) ? "charging" : "stranded";
             return;
         }
-        if (status.equals("docked"))
-            status = "cleaning";
+        if (status.equals("docked")) status = "cleaning";
         double returnReserve = pathLength() * model.cellMeters() / model.speedMetersPerSec() * usage + usage * 2;
         if (status.equals("cleaning") && (batteryWh <= returnReserve
-                || batteryWh <= model.batteryWh() * model.returnAtPct() / 100))
-            returnToDock();
+                || batteryWh <= model.batteryWh() * model.returnAtPct() / 100)) returnToDock();
         if (status.equals("cleaning") && cell.equals(dock) && batteryWh <= returnReserve) {
             status = "charging";
             return;
@@ -94,13 +87,10 @@ final class VacuumMotion {
         while (moveBudget >= model.cellMeters() && (status.equals("cleaning") || status.equals("returning"))) {
             moveBudget -= model.cellMeters();
             if (status.equals("cleaning")) {
-                Cell target = route
-                        .target(new Grid(columns, rows, cell, dock, blocked, cleaned, reachable, parameters));
+                Cell target = route.target(new Grid(columns, rows, cell, dock, blocked, cleaned, reachable, parameters));
                 if (target == null || cleaned.size() == reachable.size()) {
-                    if (cell.equals(dock))
-                        status = "complete";
-                    else
-                        returnToDock();
+                    if (cell.equals(dock)) status = "complete";
+                    else returnToDock();
                 } else if (!pathsToDock.containsKey(target)) {
                     collisions++;
                 } else {
@@ -118,21 +108,12 @@ final class VacuumMotion {
         }
     }
 
-    double x() {
-        return (cell.x() + .5) * model.cellMeters();
-    }
-
-    double z() {
-        return (cell.z() + .5) * model.cellMeters();
-    }
-
-    String status() {
-        return status;
-    }
+    double x() { return (cell.x() + .5) * model.cellMeters(); }
+    double z() { return (cell.z() + .5) * model.cellMeters(); }
+    String status() { return status; }
 
     double electricalWatts(Model.Device device) {
-        if (!device.on() || device.failed())
-            return 0;
+        if (!device.on() || device.failed()) return 0;
         return switch (status) {
             case "complete", "stranded" -> 0;
             case "charging" -> Math.max(10, device.watts() * .8);
@@ -184,14 +165,12 @@ final class VacuumMotion {
 
     private int pathLength() {
         int length = 0;
-        for (Cell cursor = cell; !cursor.equals(dock); cursor = pathsToDock.get(cursor))
-            length++;
+        for (Cell cursor = cell; !cursor.equals(dock); cursor = pathsToDock.get(cursor)) length++;
         return length;
     }
 
     private void moveTowards(Cell target) {
-        if (cell.equals(target))
-            return;
+        if (cell.equals(target)) return;
         if (distance(cell, target) == 1) {
             cell = target;
             return;
@@ -211,8 +190,7 @@ final class VacuumMotion {
         while (!queue.isEmpty()) {
             Cell current = queue.remove();
             for (Cell next : neighbors(current)) {
-                if (blocked.contains(next) || previous.putIfAbsent(next, current) != null)
-                    continue;
+                if (blocked.contains(next) || previous.putIfAbsent(next, current) != null) continue;
                 queue.add(next);
             }
         }
@@ -221,14 +199,10 @@ final class VacuumMotion {
 
     private List<Cell> neighbors(Cell current) {
         var neighbors = new ArrayList<Cell>(4);
-        if (current.x() > 0)
-            neighbors.add(new Cell(current.x() - 1, current.z()));
-        if (current.x() + 1 < columns)
-            neighbors.add(new Cell(current.x() + 1, current.z()));
-        if (current.z() > 0)
-            neighbors.add(new Cell(current.x(), current.z() - 1));
-        if (current.z() + 1 < rows)
-            neighbors.add(new Cell(current.x(), current.z() + 1));
+        if (current.x() > 0) neighbors.add(new Cell(current.x() - 1, current.z()));
+        if (current.x() + 1 < columns) neighbors.add(new Cell(current.x() + 1, current.z()));
+        if (current.z() > 0) neighbors.add(new Cell(current.x(), current.z() - 1));
+        if (current.z() + 1 < rows) neighbors.add(new Cell(current.x(), current.z() + 1));
         return neighbors;
     }
 }

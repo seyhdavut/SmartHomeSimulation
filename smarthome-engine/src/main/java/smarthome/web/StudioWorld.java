@@ -34,8 +34,7 @@ final class StudioWorld {
 
     Model.Snapshot initial() {
         var initialRooms = rooms.values().stream().map(room -> new Model.Room(room.id(), room.name(), room.width(),
-                room.height(), room.ceilingHeight(), room.currentTempC(), room.humidityPct(), room.co2Ppm(), 0, 0))
-                .toList();
+                room.height(), room.ceilingHeight(), room.currentTempC(), room.humidityPct(), room.co2Ppm(), 0, 0)).toList();
         var initialDevices = devices.values().stream().map(this::createDevice).toList();
         return new Model.Snapshot(0, environment(0), initialRooms, initialDevices, List.of(), List.of(), List.of());
     }
@@ -46,16 +45,14 @@ final class StudioWorld {
         WeatherProfile profile = definition.profile();
         if (profile != null) {
             double fraction = (double) second / Math.max(1, profile.seconds());
-            temperature = profile.fromC()
-                    + (profile.toC() - profile.fromC()) * Math.sin(Math.PI * Math.min(1, fraction));
+            temperature = profile.fromC() + (profile.toC() - profile.fromC()) * Math.sin(Math.PI * Math.min(1, fraction));
         }
         return new Model.Environment(temperature, environment.outdoorHumidityPct(),
                 Math.min(1, environment.solarIrradianceWm2() / 1000), 0, false);
     }
 
     int occupants(String roomId) {
-        if (definition.profile() == null)
-            return room(roomId).occupantCount();
+        if (definition.profile() == null) return room(roomId).occupantCount();
         return definition.rooms().getFirst().id().equals(roomId) ? definition.profile().occupants() : 0;
     }
 
@@ -72,8 +69,7 @@ final class StudioWorld {
     Map<String, Thermal.Boundary> boundaries(Model.Snapshot snapshot) {
         var exchanges = new LinkedHashMap<String, List<Thermal.Exchange>>();
         for (Portal portal : definition.portals()) {
-            if (portal.openFraction() <= 0)
-                continue;
+            if (portal.openFraction() <= 0) continue;
             double flow = portalFlow(portal);
             if (portal.targetRoomId() == null) {
                 addExchange(exchanges, portal.roomId(), new Thermal.Exchange(flow, snapshot.environment().outdoor(),
@@ -97,22 +93,17 @@ final class StudioWorld {
         return portal.openFraction() * portal.widthMeters() * (.025 + .008 * definition.environment().windSpeedMs());
     }
 
-    private static void addExchange(Map<String, List<Thermal.Exchange>> exchanges, String room,
-            Thermal.Exchange exchange) {
+    private static void addExchange(Map<String, List<Thermal.Exchange>> exchanges, String room, Thermal.Exchange exchange) {
         exchanges.computeIfAbsent(room, ignored -> new ArrayList<>()).add(exchange);
     }
 
     static double airChanges(Model.Room room, List<Model.Device> devices, Thermal.Boundary boundary) {
         double rate = .35;
-        for (var exchange : boundary.exchanges())
-            rate += exchange.flow() * 3600 / room.volume();
+        for (var exchange : boundary.exchanges()) rate += exchange.flow() * 3600 / room.volume();
         for (var device : devices) {
-            if (!device.room().equals(room.id()) || device.failed() || !device.on())
-                continue;
-            if (device.kind() == Kind.WINDOW)
-                rate += 2.5;
-            if (device.kind() == Kind.EXHAUST)
-                rate += 1.5 * device.fan();
+            if (!device.room().equals(room.id()) || device.failed() || !device.on()) continue;
+            if (device.kind() == Kind.WINDOW) rate += 2.5;
+            if (device.kind() == Kind.EXHAUST) rate += 1.5 * device.fan();
         }
         return rate;
     }
@@ -121,8 +112,7 @@ final class StudioWorld {
         RoomSpec room = rooms.get(device.roomId());
         Kind kind = device.model() != null ? device.model().kind() : kind(device.type());
         double watts = device.model() != null ? device.model().watts() : device.maxPowerWatts();
-        double capacity = device.model() != null ? device.model().thermalCapacityWatts()
-                : kind == Kind.AC ? watts * 2.9 : 0;
+        double capacity = device.model() != null ? device.model().thermalCapacityWatts() : kind == Kind.AC ? watts * 2.9 : 0;
         double target = device.setpoint() != null ? device.setpoint() : room.targetTempC();
         boolean failed = device.failed() || "stuck_valve".equals(device.faultInjected());
         double elevation = kind == Kind.AC ? room.ceilingHeight() - .45 : kind == Kind.VACUUM ? .12 : .45;
