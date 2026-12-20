@@ -1,0 +1,27 @@
+plugins { id 'java' }
+repositories { mavenCentral() }
+java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
+sourceSets { main { java.srcDirs = ['src/main/java', 'src/vulkan/java'] } }
+
+def lwjglVersion = '3.3.6'
+def os = System.getProperty('os.name').toLowerCase()
+def natives = os.contains('win') ? 'natives-windows' : 'natives-linux'
+dependencies {
+ implementation 'com.google.code.gson:gson:2.11.0'
+ implementation "org.lwjgl:lwjgl:${lwjglVersion}"
+ implementation "org.lwjgl:lwjgl-vulkan:${lwjglVersion}"
+ runtimeOnly "org.lwjgl:lwjgl:${lwjglVersion}:${natives}"
+ runtimeOnly 'org.xerial:sqlite-jdbc:3.49.1.0'
+ runtimeOnly 'org.slf4j:slf4j-simple:2.0.17'
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+def sdk = providers.environmentVariable('VULKAN_SDK').orElse('D:/VULKAN_SDK_1.4.363.1')
+tasks.register('compileShaders', Exec) {
+ def target = layout.buildDirectory.file('shaders/room.comp.spv')
+ inputs.file('shaders/room.comp'); outputs.file(target)
+ doFirst { target.get().asFile.parentFile.mkdirs() }
+ def shaderCompiler = os.contains('win') ? "${sdk.get()}/Bin/glslc.exe" : "${sdk.get()}/bin/glslc"
+ commandLine shaderCompiler, '--target-env=vulkan1.3', '--target-spv=spv1.3', '-O', 'shaders/room.comp', '-o', target.get().asFile.absolutePath
+}
+tasks.register('coreTest', JavaExec) { dependsOn testClasses; classpath = sourceSets.test.runtimeClasspath; mainClass = 'smarthome.CoreTest'; systemProperty 'java.awt.headless','true' }
+tasks.register('gpuSmoke', JavaExec) { dependsOn classes, compileShaders; classpath = sourceSets.main.runtimeClasspath; mainClass = 'smarthome.render.GpuSmoke' }

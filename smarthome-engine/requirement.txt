@@ -1,0 +1,76 @@
+# SmartHomeSimulation v0.1 — Windows x64 / Java + Vulkan
+# Kaynak: mevcut ZIP içindeki build.gradle, run-manual.ps1, lib/README.txt.
+# Bu dosya pip requirements değildir; manuel kurulum manifestidir.
+# Sürümleri ilk başarılı entegrasyona kadar değiştirmeyin.
+
+[REQUIRED_SYSTEM]
+OS = Windows 10/11 x64 (hedef ortam)
+JDK = 21 LTS x64 (java, javac, jar; JRE tek başına yeterli değil)
+JDK_URL = https://adoptium.net/temurin/releases/?version=21
+JAVA_HOME = kurulu JDK 21 kök dizini
+PATH = %JAVA_HOME%\bin
+PowerShell = Windows PowerShell 5.1 veya uyumlu PowerShell 7
+
+[REQUIRED_FOR_VULKAN]
+VULKAN_SDK = 1.4.363.1 (kullanıcının mevcut kurulumu)
+VULKAN_SDK_PATH = D:\VULKAN_SDK_1.4.363.1
+VULKAN_SDK_URL = https://vulkan.lunarg.com/sdk/home
+SDK_TOOLS = Bin\glslc.exe, Bin\spirv-val.exe, Bin\vulkaninfo.exe
+SDK_VALIDATION = VK_LAYER_KHRONOS_validation (geliştirme/test için)
+GPU_DRIVER = donanımla uyumlu Vulkan sürücüsü (Vulkan loader + ICD)
+GPU_DRIVER_NVIDIA_URL = https://www.nvidia.com/Download/index.aspx
+VULKAN_MIN_API = 1.3 (loader ve fiziksel cihaz)
+VULKAN_PREFERRED_API = 1.4 (instance hedefi; gerçek destek sorgulanır)
+SHADER_TARGET = vulkan1.3 / spv1.3 (mevcut build ile aynı)
+# NVIDIA CUDA Toolkit, RTX ray tracing, Vulkan swapchain ve ayrı C++ derleyici gerekli değil.
+
+[MANUAL_JARS]
+# Bunları proje kökündeki lib/ dizinine koy. Gradle kullanılıyorsa manuel indirme gerekmez.
+# Dosya adları run-manual.ps1 ile tam uyumlu. Hepsi Maven Central kaynaklıdır.
+# Java binding + Windows x64 native:
+lwjgl-3.3.6.jar = https://repo.maven.apache.org/maven2/org/lwjgl/lwjgl/3.3.6/lwjgl-3.3.6.jar
+lwjgl-3.3.6-natives-windows.jar = https://repo.maven.apache.org/maven2/org/lwjgl/lwjgl/3.3.6/lwjgl-3.3.6-natives-windows.jar
+lwjgl-vulkan-3.3.6.jar = https://repo.maven.apache.org/maven2/org/lwjgl/lwjgl-vulkan/3.3.6/lwjgl-vulkan-3.3.6.jar
+# SQLite kalıcı kayıt ve log bağımlılıkları:
+sqlite-jdbc-3.49.1.0.jar = https://repo.maven.apache.org/maven2/org/xerial/sqlite-jdbc/3.49.1.0/sqlite-jdbc-3.49.1.0.jar
+slf4j-api-2.0.17.jar = https://repo.maven.apache.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar
+slf4j-simple-2.0.17.jar = https://repo.maven.apache.org/maven2/org/slf4j/slf4j-simple/2.0.17/slf4j-simple-2.0.17.jar
+# SQLite JDBC uygun native kütüphanesini içerir. Ayrı SQLite sunucusu/CLI zorunlu değil.
+# Vulkan için ayrı lwjgl-vulkan-natives-windows.jar gerekli değil.
+
+[OPTIONAL_BUILD_ROUTE]
+Gradle = 8.10.2 (alternatif build; manuel JAR yolunda gerekli değil)
+Gradle_URL = https://services.gradle.org/distributions/gradle-8.10.2-bin.zip
+Gradle_repository = Maven Central
+# Gradle wrapper mevcut ZIP'te yoktur. Global gradle komutu veya manuel yol kullanılır.
+
+[PROFILES]
+CPU_PREVIEW = JDK 21; dist/smarthome-core.jar; run-cpu.bat
+CPU_SQLITE = JDK 21 + SQLite JDBC + 2 SLF4J JAR; run-cpu-with-libs.bat
+FULL_VULKAN = JDK 21 + Vulkan SDK + Vulkan sürücüsü + 6 JAR; run-manual.ps1
+FULL_VULKAN_GRADLE = JDK 21 + Vulkan SDK + Vulkan sürücüsü + Gradle; run-vulkan.ps1
+HEADLESS = JDK 21; java -jar dist/smarthome-core.jar --headless
+
+[NOT_REQUIRED_FOR_V0_1]
+Python / pip / Node.js / npm / Docker / CMake / Visual Studio C++ / CUDA SDK
+Godot / Unity / Unreal / GLFW / Nuklear / JOML / VMA / JUnit / OpenFOAM
+MySQL / PostgreSQL / SQLite server / SQLite GUI / MQTT broker
+# Swing/AWT/Java2D, java.sql, ServiceLoader ve Java concurrency zaten JDK içinde.
+# GLSL yalnızca shaders/room.comp için; glslc ile SPIR-V'ye derlenir.
+# Harici araçlar ancak ölçümle gerekçelendirilmiş sonraki fazlarda eklenebilir.
+
+[OPTIONAL_DIAGNOSTICS]
+JFR = JDK 21 içinde mevcut; sadece kısa profil ölçümleri için
+RenderDoc = https://renderdoc.org/ (gerekirse; normal çalışma için zorunlu değil)
+Git = isteğe bağlı değişiklik takibi (yeni kurulum zorunluluğu yok)
+
+[PROPOSED_LOW_RESOURCE_PROFILE_NOT_MEASURED]
+Application_JVM = -Xms64m -Xmx512m
+Build_JVM = -Xms64m -Xmx512m
+Build_parallel_workers = 1
+Viewport = 640x360 initial test; low quality and event-driven refresh (future patch)
+Telemetry_refresh = 150ms baseline; tune independently after measurement
+Concurrent_benchmarks = 1 initially
+CFD = disabled by default until validated implementation exists
+# JVM heap limit toplam RAM/VRAM sınırı değildir. Bunlar öneri, ölçülmüş minimum değil.
+# Sürümler v0.1 uyumluluğu için sabit; üretim öncesi güvenlik güncellemeleri ayrı kontrol edilmeli.
