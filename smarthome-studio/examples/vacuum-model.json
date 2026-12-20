@@ -1,0 +1,13 @@
+{
+  "id": "virtual-x1",
+  "version": "1.0.0",
+  "kind": "VACUUM",
+  "watts": 45,
+  "thermalCapacityWatts": 0,
+  "vacuum": {
+    "cellMeters": 0.35,
+    "speedMetersPerSec": 0.45,
+    "batteryWh": 35,
+    "returnAtPct": 18
+  }
+}

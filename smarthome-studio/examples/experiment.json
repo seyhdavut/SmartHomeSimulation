@@ -1,0 +1,73 @@
+{
+  "name": "Virtual X1 cleaning room",
+  "seed": 21,
+  "rooms": [{
+    "id": "living", "name": "Living Room", "x": 0, "y": 0,
+    "width": 5, "height": 4, "ceilingHeight": 2.8,
+    "insulationRValue": 3.8, "targetTempC": 23, "currentTempC": 30,
+    "humidityPct": 78, "co2Ppm": 550, "occupantCount": 1
+  }],
+  "devices": [
+    {
+      "id": "vacuum", "name": "Virtual X1", "type": "robot_vacuum", "category": "actuator",
+      "roomId": "living", "x": 0.5, "y": 0.5, "enabled": true,
+      "maxPowerWatts": 45, "samplingRateHz": 1, "noiseSigma": 0,
+      "readingUnit": "W", "faultInjected": "none",
+      "model": {
+        "id": "virtual-x1", "version": "1.0.0", "kind": "VACUUM",
+        "watts": 45, "thermalCapacityWatts": 0,
+        "vacuum": { "cellMeters": 0.35, "speedMetersPerSec": 0.45, "batteryWh": 35, "returnAtPct": 18 }
+      }
+    },
+    {
+      "id": "probe", "name": "Delayed probe", "type": "thermistor", "category": "sensor",
+      "roomId": "living", "x": 0.7, "y": 1.0, "enabled": true,
+      "maxPowerWatts": 2, "samplingRateHz": 1, "noiseSigma": 0.05, "measurementDelaySec": 2,
+      "readingUnit": "°C", "faultInjected": "none"
+    },
+    {
+      "id": "lamp", "name": "LED array", "type": "led_array", "category": "actuator",
+      "roomId": "living", "x": 2.4, "y": 1.8, "enabled": false,
+      "maxPowerWatts": 12, "samplingRateHz": 1, "noiseSigma": 0,
+      "readingUnit": "W", "faultInjected": "none"
+    },
+    {
+      "id": "fan", "name": "Ventilator", "type": "exhaust_fan", "category": "actuator",
+      "roomId": "living", "x": 4.7, "y": 3.5, "enabled": false,
+      "maxPowerWatts": 60, "samplingRateHz": 1, "noiseSigma": 0,
+      "readingUnit": "W", "faultInjected": "none"
+    }
+  ],
+  "portals": [{
+    "id": "window", "type": "window", "roomId": "living",
+    "wall": "west", "offsetMeters": 1, "widthMeters": 1.2, "openFraction": 0.1
+  }],
+  "environment": {
+    "outdoorTempC": 25, "outdoorHumidityPct": 45, "solarIrradianceWm2": 250,
+    "ambientCo2Ppm": 420, "windSpeedMs": 1, "windDirectionDeg": 0, "timeOfDayHours": 12
+  },
+  "pipeline": {
+    "version": 1, "stages": ["sensor", "algorithm", "command", "metrics"],
+    "controller": { "id": "manual", "parameters": {} },
+    "route": { "id": "row-sweep", "parameters": {} },
+    "obstacles": [{ "roomId": "living", "x": 1.7, "z": 1.05, "width": 0.8, "depth": 1.8 }],
+    "rules": [
+      {
+        "id": "comfort", "priority": 20,
+        "when": { "op": "and", "items": [
+          { "op": "test", "source": "sensor", "id": "probe", "metric": "value", "compare": "gt", "value": 25 },
+          { "op": "or", "items": [
+            { "op": "test", "source": "room", "id": "living", "metric": "humidity", "compare": "gt", "value": 65 },
+            { "op": "test", "source": "room", "id": "living", "metric": "co2", "compare": "gt", "value": 850 }
+          ] }
+        ] },
+        "actions": [{ "deviceId": "lamp", "power": true, "setpoint": 22 }]
+      },
+      {
+        "id": "ventilation-chain", "priority": 10,
+        "when": { "op": "test", "source": "device", "id": "lamp", "metric": "on", "state": true },
+        "actions": [{ "deviceId": "fan", "power": true, "fan": 0.65 }]
+      }
+    ]
+  }
+}
