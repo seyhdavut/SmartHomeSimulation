@@ -1,2 +1,2 @@
-Bu dizine PCM WAV (.wav veya .waw) dosyaları ekleyin.
-Studio her açılışta ve kullanıcı listeyi yenilediğinde dizini tarar.
+Add PCM WAV (.wav or .waw) files to this directory.
+Studio scans the directory on every start and whenever the user refreshes the list.

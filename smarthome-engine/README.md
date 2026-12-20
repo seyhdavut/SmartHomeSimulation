@@ -1,26 +1,26 @@
 # smarthome-engine
 
-Java simülasyon çekirdeği ve deneysel Vulkan compute backend. Başka hiçbir proje klasörüne bağımlı değildir.
+Java simulation core and experimental Vulkan compute backend. It does not depend on any other project folder.
 
-| Dizin | İçerik |
+| Directory | Contents |
 | --- | --- |
-| `src/main/java/smarthome/{core,physics,weather,persistence,render,sdk}` | Simülasyon, fizik, hava verisi, SQLite, CPU render, eklenti SDK'sı |
-| `src/main/java/smarthome/web` | Studio'nun Java işçi süreci (JSON Lines). Studio bunu `build/web/classes` olarak çalıştırır |
-| `src/vulkan/java`, `shaders/` | LWJGL / Vulkan render ve `room.comp` shader'ı |
+| `src/main/java/smarthome/{core,physics,weather,persistence,render,sdk}` | Simulation, physics, weather data, SQLite, CPU rendering, plugin SDK |
+| `src/main/java/smarthome/web` | Studio's Java worker process (JSON Lines). Studio runs it from `build/web/classes` |
+| `src/vulkan/java`, `shaders/` | LWJGL / Vulkan rendering and the `room.comp` shader |
 | `src/test/java` | `CoreTest` |
-| `examples/plugin`, `plugins/` | SDK ile yazılmış örnek kontrol eklentisi |
-| `lib/` | Gerekli JAR'lar (LWJGL, SQLite JDBC, Gson, SLF4J) |
+| `examples/plugin`, `plugins/` | Sample control plugin written with the SDK |
+| `lib/` | Required JARs (LWJGL, SQLite JDBC, Gson, SLF4J) |
 
-## Derleme ve test
+## Build and test
 
 ```powershell
 .\build-core.ps1          # javac + CoreTest (JDK 21+)
-gradle coreTest           # Gradle ile aynısı
-.\check-env.ps1           # ortam kontrolü
-.\run-manual.ps1          # shader + Java + Vulkan smoke test (Vulkan SDK gerekir)
+gradle coreTest           # the same with Gradle
+.\check-env.ps1           # environment check
+.\run-manual.ps1          # shader + Java + Vulkan smoke test (needs the Vulkan SDK)
 ```
 
-## Bu motoru kullanan projeler
+## Projects that use this engine
 
-- **smarthome-desktop**: Swing masaüstü arayüzü. Önce burada `.\build-core.ps1` çalıştırılır.
-- **smarthome-studio**: Web arayüzü. Motorun konumu `STUDIO_ENGINE_DIR` ile verilir.
+- **smarthome-desktop**: Swing desktop interface. Run `.\build-core.ps1` here first.
+- **smarthome-studio**: Web interface. The engine location is set with `STUDIO_ENGINE_DIR`.

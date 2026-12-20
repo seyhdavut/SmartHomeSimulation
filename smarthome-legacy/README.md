@@ -1,9 +1,9 @@
 # smarthome-legacy
 
-Orijinal SoftwareProject: tasarım desenleriyle (Factory, Observer, Strategy, Memento, Template, Adapter, Composite, Decorator, Facade, Proxy) yazılmış Swing tabanlı akıllı ev uygulaması. Başka hiçbir projeye bağımlı değildir, sadece JDK gerekir.
+The original SoftwareProject: a Swing smart home application written with design patterns (Factory, Observer, Strategy, Memento, Template, Adapter, Composite, Decorator, Facade, Proxy). It does not depend on any other project; only a JDK is needed.
 
 ```powershell
-.\run.ps1      # derler ve Main.Main'i çalıştırır
+.\run.ps1      # compiles and runs Main.Main
 ```
 
-`src/smarthome/weather` altındaki üç sınıf (hava verisi) bağımsızlık için smarthome-engine'den kopyalanmıştır. Belgeler (kapsam raporu, arayüz görseli) `docs/` altındadır.
+The three classes under `src/smarthome/weather` (weather data) were copied from smarthome-engine so that this project stands alone. Documents (scope report, interface image) are under `docs/`.

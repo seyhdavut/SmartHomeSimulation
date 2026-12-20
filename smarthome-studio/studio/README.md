@@ -1,7 +1,6 @@
+# Smart Home Simulation Studio web sources
 
-# Smart Home Simulation Studio web kaynakları
-
-Ortak [kurulum ve kullanım belgesi](../README.md), Java motorunun derlenmesini ve Studio’nun çalıştırılmasını gösterir. Geliştirme sunucusu Express API, Vite, React ve Three.js kullanır. Üretim derlemesi aynı Express API üzerinden sunulur.
+The shared [setup and usage guide](../README.md) explains how to build the Java engine and run Studio. The development server uses the Express API, Vite, React and Three.js. The production build is served through the same Express API.
 
 ```powershell
 npm ci
@@ -11,4 +10,4 @@ npm run build
 npm start
 ```
 
-Önce ortak kök dizinde Java motorunu derleyin. Chrome ve Edge sistem tarayıcılarıyla, Firefox Playwright dağıtımıyla test edilir. `npx playwright install firefox` ve `npm run test:browser` tarayıcı testlerini çalıştırır. Gemini anahtarı yerel simülasyon için isteğe bağlıdır.
+Build the Java engine from the project root first. Tests run on the system Chrome and Edge browsers and on the Playwright distribution of Firefox. `npx playwright install firefox` and `npm run test:browser` run the browser tests. A Gemini key is optional for local simulation.

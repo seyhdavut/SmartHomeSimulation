@@ -1,19 +1,19 @@
 # smarthome-desktop
 
-Swing masaüstü arayüzü (`smarthome.Main`, `smarthome.ui.*`). Simülasyon, fizik, SQLite ve render kodu **smarthome-engine** projesindedir. Bu proje onu kütüphane olarak kullanır.
+Swing desktop interface (`smarthome.Main`, `smarthome.ui.*`). The simulation, physics, SQLite and rendering code lives in the **smarthome-engine** project; this project uses it as a library.
 
-## Gereksinim
+## Requirements
 
 - JDK 21+
-- `smarthome-engine` klasörü bu klasörün **yanında** durmalı (başka yerdeyse `SMARTHOME_ENGINE_DIR` ortam değişkenini ayarlayın)
+- The `smarthome-engine` folder must sit **next to** this folder (if it is elsewhere, set the `SMARTHOME_ENGINE_DIR` environment variable)
 
-## Çalıştırma
+## Running
 
 ```powershell
-.\run-cpu.ps1       # CPU önizleme (Vulkan gerekmez)
-.\run-vulkan.ps1    # Vulkan SDK + GPU gerekir
+.\run-cpu.ps1       # CPU preview (no Vulkan needed)
+.\run-vulkan.ps1    # needs the Vulkan SDK and a GPU
 ```
 
-Betik, motor derlenmemişse önce `smarthome-engine/build-core.ps1` çalıştırır. Hesaplar çalışma dizinindeki `smarthome.db` dosyasında tutulur (repoya girmez).
+If the engine has not been built yet, the script runs `smarthome-engine/build-core.ps1` first. Accounts are stored in `smarthome.db` in the working directory (not committed to the repository).
 
-Orijinal belge: `docs/README-original.md`.
+Original document: `docs/README-original.md`.
