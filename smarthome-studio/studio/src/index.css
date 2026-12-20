@@ -1,0 +1,581 @@
+@import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/jetbrains-mono";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root,
+  [data-theme="cyber-neon"] {
+    --font-sans: 'Plus Jakarta Sans Variable', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, monospace;
+    --studio-bg: #060913;
+    --studio-fg: #f1f5f9;
+    --studio-accent: #22d3ee;
+    --studio-secondary: #d946ef;
+    --studio-net-line: rgba(34, 211, 238, 0.24);
+    --studio-net-node: #22d3ee;
+    --studio-blob-1: radial-gradient(circle at 35% 35%, #f97316 0%, #dc2626 52%, transparent 78%);
+    --studio-blob-2: radial-gradient(circle at 60% 40%, #0ea5e9 0%, #2563eb 55%, transparent 78%);
+    --studio-blob-3: radial-gradient(circle at 45% 45%, #f59e0b 0%, #ea580c 48%, transparent 76%);
+    --studio-blob-4: radial-gradient(circle at 50% 50%, #14b8a6 0%, #0284c7 58%, transparent 78%);
+    --studio-blob-5: radial-gradient(circle at 50% 50%, #e11d48 0%, #9333ea 56%, transparent 78%);
+    --glass-blur: 14px;
+    --glass-panel-bg: rgba(9, 13, 24, 0.34);
+    --glass-panel-border: rgba(34, 211, 238, 0.26);
+    --glass-card-bg: rgba(15, 23, 42, 0.26);
+    --glass-topbar-bg: rgba(6, 10, 20, 0.38);
+  }
+
+  [data-theme="emerald-net"] {
+    --studio-bg: #04110c;
+    --studio-fg: #ecfdf5;
+    --studio-accent: #34d399;
+    --studio-secondary: #2dd4bf;
+    --studio-net-line: rgba(52, 211, 153, 0.28);
+    --studio-net-node: #34d399;
+    --studio-blob-1: radial-gradient(circle at 35% 35%, #10b981 0%, #047857 52%, transparent 78%);
+    --studio-blob-2: radial-gradient(circle at 60% 40%, #2dd4bf 0%, #0f766e 55%, transparent 78%);
+    --studio-blob-3: radial-gradient(circle at 45% 45%, #84cc16 0%, #15803d 48%, transparent 76%);
+    --studio-blob-4: radial-gradient(circle at 50% 50%, #06b6d4 0%, #0e7490 58%, transparent 78%);
+    --studio-blob-5: radial-gradient(circle at 50% 50%, #34d399 0%, #065f46 56%, transparent 78%);
+    --glass-panel-bg: rgba(4, 20, 15, 0.34);
+    --glass-panel-border: rgba(52, 211, 153, 0.28);
+    --glass-card-bg: rgba(6, 30, 22, 0.26);
+    --glass-topbar-bg: rgba(3, 15, 11, 0.38);
+  }
+
+  [data-theme="amber-forge"] {
+    --studio-bg: #120b05;
+    --studio-fg: #fffbeb;
+    --studio-accent: #fbbf24;
+    --studio-secondary: #fb923c;
+    --studio-net-line: rgba(251, 191, 36, 0.26);
+    --studio-net-node: #fbbf24;
+    --studio-blob-1: radial-gradient(circle at 35% 35%, #f59e0b 0%, #b45309 52%, transparent 78%);
+    --studio-blob-2: radial-gradient(circle at 60% 40%, #fb7185 0%, #be123c 55%, transparent 78%);
+    --studio-blob-3: radial-gradient(circle at 45% 45%, #f97316 0%, #c2410c 48%, transparent 76%);
+    --studio-blob-4: radial-gradient(circle at 50% 50%, #facc15 0%, #a16207 58%, transparent 78%);
+    --studio-blob-5: radial-gradient(circle at 50% 50%, #ea580c 0%, #7c2d12 56%, transparent 78%);
+    --glass-panel-bg: rgba(22, 13, 6, 0.35);
+    --glass-panel-border: rgba(251, 191, 36, 0.28);
+    --glass-card-bg: rgba(34, 21, 10, 0.26);
+    --glass-topbar-bg: rgba(16, 10, 5, 0.40);
+  }
+
+  [data-theme="crimson-pulse"] {
+    --studio-bg: #13060c;
+    --studio-fg: #fff1f2;
+    --studio-accent: #fb7185;
+    --studio-secondary: #c084fc;
+    --studio-net-line: rgba(251, 113, 133, 0.26);
+    --studio-net-node: #fb7185;
+    --studio-blob-1: radial-gradient(circle at 35% 35%, #f43f5e 0%, #9f1239 52%, transparent 78%);
+    --studio-blob-2: radial-gradient(circle at 60% 40%, #a855f7 0%, #6b21a8 55%, transparent 78%);
+    --studio-blob-3: radial-gradient(circle at 45% 45%, #fb7185 0%, #be185d 48%, transparent 76%);
+    --studio-blob-4: radial-gradient(circle at 50% 50%, #ec4899 0%, #831843 58%, transparent 78%);
+    --studio-blob-5: radial-gradient(circle at 50% 50%, #8b5cf6 0%, #4c1d95 56%, transparent 78%);
+    --glass-panel-bg: rgba(24, 8, 16, 0.35);
+    --glass-panel-border: rgba(251, 113, 133, 0.28);
+    --glass-card-bg: rgba(38, 12, 26, 0.26);
+    --glass-topbar-bg: rgba(18, 6, 12, 0.40);
+  }
+
+  [data-theme="arctic-cobalt"] {
+    --studio-bg: #060c18;
+    --studio-fg: #eff6ff;
+    --studio-accent: #60a5fa;
+    --studio-secondary: #38bdf8;
+    --studio-net-line: rgba(96, 165, 250, 0.26);
+    --studio-net-node: #60a5fa;
+    --studio-blob-1: radial-gradient(circle at 35% 35%, #3b82f6 0%, #1d4ed8 52%, transparent 78%);
+    --studio-blob-2: radial-gradient(circle at 60% 40%, #38bdf8 0%, #0369a1 55%, transparent 78%);
+    --studio-blob-3: radial-gradient(circle at 45% 45%, #6366f1 0%, #4338ca 48%, transparent 76%);
+    --studio-blob-4: radial-gradient(circle at 50% 50%, #2dd4bf 0%, #0f766e 58%, transparent 78%);
+    --studio-blob-5: radial-gradient(circle at 50% 50%, #0ea5e9 0%, #1e3a8a 56%, transparent 78%);
+    --glass-panel-bg: rgba(8, 16, 34, 0.34);
+    --glass-panel-border: rgba(96, 165, 250, 0.28);
+    --glass-card-bg: rgba(15, 28, 56, 0.26);
+    --glass-topbar-bg: rgba(6, 12, 24, 0.40);
+  }
+
+  [data-theme="ivory-daylight"] {
+    --studio-bg: #e9eff7;
+    --studio-fg: #0f172a;
+    --studio-accent: #0284c7;
+    --studio-secondary: #0d9488;
+    --studio-net-line: rgba(2, 132, 199, 0.24);
+    --studio-net-node: #0284c7;
+    --studio-blob-1: radial-gradient(circle at 35% 35%, #7dd3fc 0%, #0ea5e9 52%, transparent 78%);
+    --studio-blob-2: radial-gradient(circle at 60% 40%, #fdba74 0%, #f97316 48%, transparent 78%);
+    --studio-blob-3: radial-gradient(circle at 45% 45%, #5eead4 0%, #14b8a6 48%, transparent 76%);
+    --studio-blob-4: radial-gradient(circle at 50% 50%, #a5b4fc 0%, #6366f1 46%, transparent 78%);
+    --studio-blob-5: radial-gradient(circle at 50% 50%, #f9a8d4 0%, #ec4899 42%, transparent 78%);
+    --glass-panel-bg: rgba(255, 255, 255, 0.40);
+    --glass-panel-border: rgba(148, 163, 184, 0.45);
+    --glass-card-bg: rgba(248, 250, 252, 0.44);
+    --glass-topbar-bg: rgba(255, 255, 255, 0.46);
+  }
+
+  /* Keep Devices tab panels at higher solid-glass opacity as requested */
+  [data-theme="cyber-neon"] [data-module="devices"] {
+    --glass-panel-bg: rgba(9, 13, 24, 0.76);
+    --glass-card-bg: rgba(15, 23, 42, 0.62);
+  }
+  [data-theme="emerald-net"] [data-module="devices"] {
+    --glass-panel-bg: rgba(4, 20, 15, 0.78);
+    --glass-card-bg: rgba(6, 30, 22, 0.64);
+  }
+  [data-theme="amber-forge"] [data-module="devices"] {
+    --glass-panel-bg: rgba(22, 13, 6, 0.78);
+    --glass-card-bg: rgba(34, 21, 10, 0.64);
+  }
+  [data-theme="crimson-pulse"] [data-module="devices"] {
+    --glass-panel-bg: rgba(24, 8, 16, 0.78);
+    --glass-card-bg: rgba(38, 12, 26, 0.64);
+  }
+  [data-theme="arctic-cobalt"] [data-module="devices"] {
+    --glass-panel-bg: rgba(8, 16, 34, 0.76);
+    --glass-card-bg: rgba(15, 28, 56, 0.64);
+  }
+  [data-theme="ivory-daylight"] [data-module="devices"] {
+    --glass-panel-bg: rgba(255, 255, 255, 0.84);
+    --glass-card-bg: rgba(248, 250, 252, 0.90);
+  }
+
+  [data-glass="subtle"] {
+    --glass-blur: 7px;
+  }
+
+  [data-glass="frosted"] {
+    --glass-blur: 14px;
+  }
+
+  [data-glass="crisp"] {
+    --glass-blur: 3px;
+  }
+
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--studio-bg);
+    color: var(--studio-fg);
+    transition: background-color 220ms ease, color 220ms ease;
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Theme-aware frosted glass primitives */
+.studio-glass-panel {
+  background-color: var(--glass-panel-bg);
+  border-color: var(--glass-panel-border);
+  backdrop-filter: blur(var(--glass-blur));
+}
+
+.studio-glass-topbar {
+  background-color: var(--glass-topbar-bg);
+  border-color: var(--glass-panel-border);
+  backdrop-filter: blur(var(--glass-blur));
+}
+
+.studio-glass-card {
+  background-color: var(--glass-card-bg);
+  border-color: var(--glass-panel-border);
+}
+
+/* 1. Live Lava Lamp Blobs (compositor-only transform animations) */
+.lava-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(72px);
+  will-change: transform;
+  opacity: 0.56;
+}
+
+.lava-blob-1 {
+  width: 44vw;
+  height: 44vw;
+  min-width: 380px;
+  min-height: 380px;
+  top: -10%;
+  left: -6%;
+  background: var(--studio-blob-1);
+  animation: lavaDriftA 22s ease-in-out infinite alternate;
+}
+
+.lava-blob-2 {
+  width: 42vw;
+  height: 42vw;
+  min-width: 360px;
+  min-height: 360px;
+  bottom: -14%;
+  right: -8%;
+  background: var(--studio-blob-2);
+  animation: lavaDriftB 26s ease-in-out infinite alternate;
+}
+
+.lava-blob-3 {
+  width: 34vw;
+  height: 34vw;
+  min-width: 300px;
+  min-height: 300px;
+  top: 28%;
+  left: 36%;
+  background: var(--studio-blob-3);
+  animation: lavaDriftC 19s ease-in-out infinite alternate;
+}
+
+.lava-blob-4 {
+  width: 30vw;
+  height: 30vw;
+  min-width: 260px;
+  min-height: 260px;
+  bottom: 12%;
+  left: 10%;
+  background: var(--studio-blob-4);
+  animation: lavaDriftD 24s ease-in-out infinite alternate;
+}
+
+.lava-blob-5 {
+  width: 28vw;
+  height: 28vw;
+  min-width: 240px;
+  min-height: 240px;
+  top: 8%;
+  right: 12%;
+  background: var(--studio-blob-5);
+  animation: lavaDriftE 28s ease-in-out infinite alternate;
+}
+
+/* 2. Neural Net Mesh Background */
+.cyber-net-grid {
+  background-image:
+    linear-gradient(to right, var(--studio-net-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--studio-net-line) 1px, transparent 1px);
+  background-size: 56px 56px;
+  animation: netGridShift 18s linear infinite;
+}
+
+.cyber-net-nodes {
+  animation: netPulse 7s ease-in-out infinite alternate;
+}
+
+/* 3. Aurora Ribbons Background */
+.aurora-ribbon {
+  position: absolute;
+  width: 145vw;
+  height: 44vh;
+  left: -22vw;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.62;
+  will-change: transform;
+}
+
+.aurora-ribbon-1 {
+  top: 4%;
+  background: linear-gradient(90deg, transparent 4%, var(--studio-accent) 42%, var(--studio-secondary) 76%, transparent 96%);
+  animation: auroraWaveA 12s ease-in-out infinite alternate;
+}
+
+.aurora-ribbon-2 {
+  top: 40%;
+  background: linear-gradient(90deg, transparent 6%, var(--studio-secondary) 36%, var(--studio-accent) 72%, transparent 94%);
+  animation: auroraWaveB 15s ease-in-out infinite alternate;
+}
+
+/* 4. Telemetry Starfield Background */
+.starfield-layer {
+  background-image:
+    radial-gradient(1.5px 1.5px at 24px 36px, var(--studio-accent) 85%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 94px 112px, var(--studio-secondary) 85%, transparent 100%),
+    radial-gradient(1px 1px at 156px 64px, var(--studio-fg) 65%, transparent 100%);
+  background-size: 210px 180px;
+  opacity: 0.55;
+  animation: starfieldDrift 26s linear infinite;
+}
+
+.orbit-ring {
+  position: absolute;
+  border-radius: 9999px;
+  border: 1px dashed var(--studio-net-line);
+  animation: orbitSpin 48s linear infinite;
+}
+
+@keyframes lavaDriftA {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(18vw, 16vh, 0) scale(1.14, 0.92);
+  }
+  100% {
+    transform: translate3d(32vw, 34vh, 0) scale(0.95, 1.1);
+  }
+}
+
+@keyframes lavaDriftB {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-20vw, -18vh, 0) scale(1.12, 0.94);
+  }
+  100% {
+    transform: translate3d(-34vw, -30vh, 0) scale(0.92, 1.12);
+  }
+}
+
+@keyframes lavaDriftC {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.96);
+  }
+  50% {
+    transform: translate3d(-16vw, 18vh, 0) scale(1.16, 0.9);
+  }
+  100% {
+    transform: translate3d(14vw, -18vh, 0) scale(1.04, 1.12);
+  }
+}
+
+@keyframes lavaDriftD {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(22vw, -14vh, 0) scale(1.1, 0.95);
+  }
+  100% {
+    transform: translate3d(8vw, -28vh, 0) scale(0.9, 1.08);
+  }
+}
+
+@keyframes lavaDriftE {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-18vw, 20vh, 0) scale(0.92, 1.14);
+  }
+  100% {
+    transform: translate3d(-8vw, 36vh, 0) scale(1.12, 0.94);
+  }
+}
+
+@keyframes netGridShift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(56px, 56px, 0);
+  }
+}
+
+@keyframes netPulse {
+  0% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0.85;
+  }
+}
+
+@keyframes auroraWaveA {
+  0% {
+    transform: translate3d(-6vw, 0, 0) rotate(-6deg) scaleY(0.9);
+  }
+  100% {
+    transform: translate3d(8vw, 8vh, 0) rotate(5deg) scaleY(1.18);
+  }
+}
+
+@keyframes auroraWaveB {
+  0% {
+    transform: translate3d(6vw, 4vh, 0) rotate(5deg) scaleY(1.1);
+  }
+  100% {
+    transform: translate3d(-8vw, -6vh, 0) rotate(-4deg) scaleY(0.88);
+  }
+}
+
+@keyframes starfieldDrift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-210px, -180px, 0);
+  }
+}
+
+@keyframes orbitSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Precision CAD scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(11, 15, 23, 0.25);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.55);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.78);
+}
+
+@keyframes quickIconPop {
+  from {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes quickBarExpand {
+  from {
+    opacity: 0.92;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.quick-icon-enter {
+  animation: quickIconPop 160ms ease-out forwards;
+}
+
+.quick-bar-enter {
+  animation: quickBarExpand 140ms ease-out forwards;
+}
+
+[data-motion="reduced"] .lava-blob,
+[data-motion="reduced"] .cyber-net-grid,
+[data-motion="reduced"] .cyber-net-nodes,
+[data-motion="reduced"] .aurora-ribbon,
+[data-motion="reduced"] .starfield-layer,
+[data-motion="reduced"] .orbit-ring {
+  animation: none;
+}
+
+/* Water Drop Ripple Effect on every tab / button click */
+.water-drop-cluster {
+  position: fixed;
+  width: 0;
+  height: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.water-drop-core {
+  position: absolute;
+  left: -14px;
+  top: -14px;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.92) 0%,
+    var(--studio-accent) 42%,
+    transparent 74%
+  );
+  animation: waterDropCore 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.water-drop-ring {
+  position: absolute;
+  left: -90px;
+  top: -90px;
+  width: 180px;
+  height: 180px;
+  border-radius: 9999px;
+  border: 2px solid var(--studio-accent);
+  box-shadow:
+    0 0 14px color-mix(in srgb, var(--studio-accent) 55%, transparent),
+    inset 0 0 10px rgba(255, 255, 255, 0.45);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.water-drop-ring-1 {
+  animation: waterDropRing 660ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.water-drop-ring-2 {
+  border-color: var(--studio-secondary);
+  box-shadow:
+    0 0 12px color-mix(in srgb, var(--studio-secondary) 50%, transparent),
+    inset 0 0 8px rgba(255, 255, 255, 0.35);
+  animation: waterDropRing 720ms cubic-bezier(0.16, 1, 0.3, 1) 85ms forwards;
+}
+
+.water-drop-ring-3 {
+  border-width: 1.5px;
+  border-color: rgba(255, 255, 255, 0.72);
+  animation: waterDropRing 740ms cubic-bezier(0.16, 1, 0.3, 1) 170ms forwards;
+}
+
+@keyframes waterDropCore {
+  0% {
+    transform: scale(0.2);
+    opacity: 0.95;
+  }
+  55% {
+    transform: scale(1.15);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+@keyframes waterDropRing {
+  0% {
+    transform: scale(0.08);
+    opacity: 0.92;
+  }
+  65% {
+    opacity: 0.48;
+  }
+  100% {
+    transform: scale(1.05);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lava-blob,
+  .cyber-net-grid,
+  .cyber-net-nodes,
+  .aurora-ribbon,
+  .starfield-layer,
+  .orbit-ring {
+    animation: none !important;
+  }
+}

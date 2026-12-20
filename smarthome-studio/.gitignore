@@ -1,0 +1,7 @@
+.cache/
+data/
+*.db
+*.sqlite
+studio/node_modules/
+studio/dist/
+studio/.env

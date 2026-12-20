@@ -1,0 +1,6 @@
+{
+  "name": "Smart Home Simulation Studio",
+  "description": "Engineering workspace for designing virtual homes, developing Java automation algorithms, simulating thermal and airflow physics, and benchmarking control strategies.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
