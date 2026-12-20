@@ -11,6 +11,15 @@ Akıllı ev simülasyonu. Depo dört proje içerir.
 
 Desktop ve Studio, motoru yan klasörde (`../smarthome-engine`) arar. Klasör düzenini değiştirmeyin.
 
+## Gelişim süreci
+
+İlk olarak legacy sürümü yaptık, diğer projeler ondan gelişti.
+
+1. **smarthome-legacy:** İlk sürüm. Tasarım desenleriyle yazılmış Swing uygulaması.
+2. **smarthome-engine:** Simülasyon çekirdeği, fizik, veritabanı ve render ile yeniden yapılandırıldı.
+3. **smarthome-desktop:** Yeni motoru kullanan masaüstü arayüzü.
+4. **smarthome-studio:** Aynı motoru kullanan web arayüzü.
+
 ## Gereksinimler
 
 - JDK 21 veya üzeri
