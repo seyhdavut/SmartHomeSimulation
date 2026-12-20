@@ -577,6 +577,8 @@ export const SEED_VULKAN_CONFIG: VulkanRenderConfig = {
   thermalHeatmapPass: true,
   airflowVectorPass: true,
   co2DispersionPass: false,
+  humidityFieldPass: false,
+  lightFieldPass: false,
   wallOcclusionCulling: true,
   presentMode: 'MAILBOX',
   colorFormat: 'VK_FORMAT_R16G16B16A16_SFLOAT',

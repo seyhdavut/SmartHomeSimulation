@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import type {
-  DeviceSample, EngineFrame, ExperimentDefinition, RoomSample, RunEvent, RunHistory, RunSummary, VacuumReport,
+  DeviceSample, EngineFrame, ExperimentDefinition, RoomField, RoomSample, RunEvent, RunHistory, RunSummary, VacuumReport,
 } from '../src/domain/experiment';
 import { transaction } from './database';
 import { ApiError } from './errors';
@@ -87,6 +87,7 @@ export class RunRepository {
     const insertMeasurement = this.db.prepare('INSERT INTO measurements VALUES (?,?,?,?,?,?,?,?)');
     const insertVacuum = this.db.prepare('INSERT INTO vacuum_samples VALUES (?,?,?,?,?,?,?,?,?,?,?)');
     const insertEvent = this.db.prepare('INSERT INTO run_events (run_id,frame_second,event_second,category,message) VALUES (?,?,?,?,?)');
+    const insertFields = this.db.prepare('INSERT INTO field_samples VALUES (?,?,?)');
 
     for (const frame of step.frames) {
       const { second } = frame;
@@ -109,6 +110,7 @@ export class RunRepository {
           vacuum.energyWh, vacuum.collisions, vacuum.dockReturns, vacuum.batteryPct, vacuum.status);
       }
       for (const event of frame.events) insertEvent.run(id, second, event.second, event.category, event.message);
+      insertFields.run(id, second, JSON.stringify(frame.fields));
     }
     this.db.prepare('INSERT INTO checkpoints VALUES (?,?,?)')
       .run(id, step.frames.at(-1)!.second, JSON.stringify(step.checkpoint));
@@ -143,7 +145,9 @@ export class RunRepository {
     ].join(' ')).all(id, second) as unknown as VacuumReport[];
     const events = this.db.prepare('SELECT event_second AS second,category,message FROM run_events WHERE run_id=? AND frame_second=? ORDER BY id')
       .all(id, second) as unknown as RunEvent[];
+    const fieldsRow = this.db.prepare('SELECT data FROM field_samples WHERE run_id=? AND second=?').get(id, second);
+    const fields = fieldsRow ? JSON.parse(String(fieldsRow.data)) as RoomField[] : [];
     return { second, outdoorC: Number(row.outdoor_c), totalEnergyWh: Number(row.total_energy_wh),
-      totalPowerWatts: Number(row.total_power_w), rooms, devices, vacuum, events };
+      totalPowerWatts: Number(row.total_power_w), rooms, devices, vacuum, events, fields };
   }
 }

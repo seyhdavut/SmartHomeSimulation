@@ -179,6 +179,22 @@ export interface RunEvent {
   message: string;
 }
 
+export interface FieldSample {
+  tempC: number;
+  humidityPct: number;
+  lux: number;
+  vx: number;
+  vz: number;
+}
+
+export interface RoomField {
+  roomId: string;
+  cols: number;
+  rows: number;
+  cellMeters: number;
+  cells: FieldSample[];
+}
+
 export interface EngineFrame {
   second: number;
   outdoorC: number;
@@ -188,6 +204,7 @@ export interface EngineFrame {
   totalEnergyWh: number;
   totalPowerWatts: number;
   events: RunEvent[];
+  fields: RoomField[];
 }
 
 export interface RunSummary {
