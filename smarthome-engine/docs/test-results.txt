@@ -1,0 +1,22 @@
+PASS: demo has three rooms
+PASS: demo device registry
+PASS: deterministic independent sessions
+PASS: fixed simulation clock
+PASS: active cooling lowers temperature
+PASS: energy accumulation
+PASS: checkpoint state restored
+PASS: device fault survives step
+PASS: failed device uses no modeled power
+PASS: analytic jet responds to active fan
+PASS: higher priority rule wins
+PASS: remove cascades rules
+PASS: original weather provider integrated
+PASS: CPU perspective render nonblank
+PASS: headless benchmark metrics
+PASS: 55 devices / 100 rules stress smoke
+SKIP SQLite JDBC (dependency not installed)
+PASS: sample plugin ServiceLoader discovery
+PASS: sample plugin execution
+TOTAL PASSED: 18
+Result[algorithm=Hysteresis, seconds=3600, kWh=0.8078266666667261, rmse=3.5277307453921964, outsideComfortPercent=68.55555555555556, wallMs=264]
+Result[algorithm=Proportional, seconds=3600, kWh=0.7870986852368447, rmse=3.0469081270723146, outsideComfortPercent=60.833333333333336, wallMs=175]
