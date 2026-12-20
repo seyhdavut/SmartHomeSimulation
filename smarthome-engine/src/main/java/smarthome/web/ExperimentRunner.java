@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import smarthome.core.Model;
 import smarthome.core.Simulation;
+import smarthome.physics.EnvironmentField;
 import smarthome.physics.Thermal;
 import smarthome.sdk.AutomationAlgorithm;
 import smarthome.sdk.CommandBuffer;
@@ -32,16 +33,13 @@ final class ExperimentRunner {
         world = new StudioWorld(definition);
         sampler = new SensorSampler(world, definition.seed());
         rules = new RuleEngine(definition.pipeline().rules());
-        controller = definition.pipeline().stages().contains("algorithm")
-                ? algorithms.controller(definition.pipeline().controller())
-                : null;
+        controller = definition.pipeline().stages().contains("algorithm") ? algorithms.controller(definition.pipeline().controller()) : null;
         route = algorithms.route(definition.pipeline().route());
         simulation.restore(previous == null ? world.initial() : previous.world(), false);
         if (controller != null) {
             controller.configure(Map.copyOf(definition.pipeline().controller().parameters()));
             controller.reset();
-            if (previous != null)
-                controller.restoreState(previous.pluginState());
+            if (previous != null) controller.restoreState(previous.pluginState());
         }
         if (previous != null) {
             sensors.putAll(previous.sensors());
@@ -49,8 +47,7 @@ final class ExperimentRunner {
             audioCommands.putAll(previous.audioCommands());
         }
         for (Model.Device device : simulation.snapshot().devices()) {
-            if (device.kind() != Model.Kind.VACUUM)
-                continue;
+            if (device.kind() != Model.Kind.VACUUM) continue;
             vacuums.put(device.id(), new VacuumMotion(world.room(device.room()), world.spec(device.id()),
                     world.vacuum(device.id()), definition.pipeline().obstacles(),
                     previous == null ? null : previous.vacuums().get(device.id())));
@@ -60,8 +57,7 @@ final class ExperimentRunner {
     Step advance(int seconds, int interval) {
         var frames = new ArrayList<Frame>();
         var events = new ArrayList<Model.Event>();
-        if (seconds == 0)
-            frames.add(frame(List.of()));
+        if (seconds == 0) frames.add(frame(List.of()));
         for (int elapsed = 1; elapsed <= seconds; elapsed++) {
             advanceOneSecond();
             events.addAll(simulation.drainEvents());
@@ -80,14 +76,11 @@ final class ExperimentRunner {
     private void advanceOneSecond() {
         var snapshot = simulation.snapshot();
         var boundaries = world.boundaries(snapshot);
-        if (definition.pipeline().stages().contains("sensor"))
-            sampler.advance(snapshot, boundaries, sensors);
-        if (controller != null)
-            runController(snapshot);
+        if (definition.pipeline().stages().contains("sensor")) sampler.advance(snapshot, boundaries, sensors);
+        if (controller != null) runController(snapshot);
         Map<String, String> previousMotion = new LinkedHashMap<>();
         vacuums.forEach((id, vacuum) -> previousMotion.put(id, vacuum.status()));
-        if (definition.pipeline().stages().contains("command"))
-            rules.apply(simulation, sensors, vacuums, audioCommands);
+        if (definition.pipeline().stages().contains("command")) rules.apply(simulation, sensors, vacuums, audioCommands);
         var loads = new LinkedHashMap<String, Double>();
         for (Model.Device device : simulation.snapshot().devices()) {
             VacuumMotion vacuum = vacuums.get(device.id());
@@ -110,9 +103,8 @@ final class ExperimentRunner {
         var readings = new ArrayList<Model.Reading>();
         sensors.forEach((id, sensor) -> {
             Measurement sample = sensor.delivered();
-            if (sample != null)
-                readings.add(new Model.Reading(id, world.spec(id).roomId(),
-                        sample.unit(), sample.value(), sample.valid(), sample.measuredAt(), sample.arrivedAt()));
+            if (sample != null) readings.add(new Model.Reading(id, world.spec(id).roomId(),
+                    sample.unit(), sample.value(), sample.valid(), sample.measuredAt(), sample.arrivedAt()));
         });
         var view = new Model.Snapshot(snapshot.second(), snapshot.environment(), snapshot.rooms(),
                 snapshot.devices(), snapshot.rules(), readings, List.of());
@@ -141,16 +133,21 @@ final class ExperimentRunner {
                 room.co2(), room.lux(), StudioWorld.airChanges(room, snapshot.devices(), boundaries.get(room.id())),
                 room.energyWh(), byRoom.getOrDefault(room.id(), 0.0))).toList();
         var vacuumReports = vacuums.entrySet().stream().map(entry -> entry.getValue().report(entry.getKey())).toList();
-        return new Frame(snapshot.second(), snapshot.environment().outdoor(), rooms, devices, vacuumReports,
-                snapshot.energyWh(),
-                byRoom.values().stream().mapToDouble(Double::doubleValue).sum(), events);
+        double ambientLux = 50 + snapshot.environment().sunlight() * 350;
+        var fields = snapshot.rooms().stream().map(room -> {
+            var grid = EnvironmentField.sample(room, snapshot.devices(), ambientLux);
+            var cells = grid.cells().stream()
+                    .map(cell -> new FieldSample(cell.tempC(), cell.humidityPct(), cell.lux(), cell.vx(), cell.vz()))
+                    .toList();
+            return new RoomField(grid.roomId(), grid.cols(), grid.rows(), grid.cellMeters(), cells);
+        }).toList();
+        return new Frame(snapshot.second(), snapshot.environment().outdoor(), rooms, devices, vacuumReports, snapshot.energyWh(),
+                byRoom.values().stream().mapToDouble(Double::doubleValue).sum(), events, fields);
     }
 
     private double deviceWatts(Model.Device device, VacuumMotion vacuum) {
-        if (vacuum != null)
-            return vacuum.electricalWatts(device);
-        if (!device.on() && world.spec(device.id()).category().equals("sensor"))
-            return 0;
+        if (vacuum != null) return vacuum.electricalWatts(device);
+        if (!device.on() && world.spec(device.id()).category().equals("sensor")) return 0;
         return Thermal.electric(device);
     }
 }
