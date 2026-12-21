@@ -9,6 +9,7 @@ import { ApiError } from './errors';
 import type { SimulationEngine } from './javaEngine';
 import { scanTracks } from './music';
 import { PluginRegistry } from './pluginRegistry';
+import { readRenderMode, writeRenderMode } from './renderMode';
 import { RunRepository } from './runRepository';
 import { RunService } from './runService';
 import type { VulkanPreview } from './vulkanPreview';
@@ -21,6 +22,8 @@ export interface RoutesOptions {
   vulkanReport: string;
   vulkanPreview: VulkanPreview;
   musicDirectory: string;
+  renderModeFile: string;
+  restart: () => void;
 }
 
 function payload<T>(schema: z.ZodType<T>, value: unknown): T {
@@ -127,6 +130,20 @@ export function studioRoutes(options: RoutesOptions) {
   }));
 
   router.get('/render/vulkan/status', endpoint((req, res) => { identity(req); res.json(vulkanStatus()); }));
+  router.get('/settings/render-mode', endpoint((req, res) => {
+    identity(req);
+    res.json({ mode: readRenderMode(options.renderModeFile) });
+  }));
+  router.post('/settings/render-mode', endpoint((req, res) => {
+    identity(req, ['admin', 'engineer']);
+    const { mode } = payload(z.object({ mode: z.enum(['three_js', 'vulkan']) }), req.body);
+    if (mode === 'vulkan' && !vulkanStatus()) {
+      throw new ApiError(409, 'Run the native Vulkan smoke test on this host before switching to Vulkan.');
+    }
+    writeRenderMode(options.renderModeFile, mode);
+    res.json({ mode });
+    options.restart();
+  }));
   router.get('/runs/:id/vulkan-preview', endpoint(async (req, res) => {
     identity(req);
     if (!vulkanStatus()) throw new ApiError(503, 'Run the native Vulkan smoke test on this host before rendering.');

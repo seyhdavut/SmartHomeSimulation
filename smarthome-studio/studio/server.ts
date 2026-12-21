@@ -1,7 +1,7 @@
 
 import express, { type ErrorRequestHandler } from 'express';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, openSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assistantRoutes } from './server/assistantRoutes';
@@ -11,6 +11,7 @@ import { JavaEngine } from './server/javaEngine';
 import { PluginRegistry } from './server/pluginRegistry';
 import { studioRoutes } from './server/studioRoutes';
 import { VulkanPreview } from './server/vulkanPreview';
+import type { Server } from 'node:http';
 
 const studio = fileURLToPath(new URL('./', import.meta.url));
 const root = resolve(studio, '..');
@@ -27,11 +28,27 @@ async function main() {
   mkdirSync(artifacts, { recursive: true });
   const db = openStudioDatabase(databasePath, process.env.STUDIO_LEGACY_DB || join(motor, 'smarthome.db'));
   const engine = new JavaEngine(motor, artifacts);
+  let listener: Server | undefined;
+  function restartServer() {
+    const log = openSync(join(data, 'restart.log'), 'a');
+    const production = process.argv.includes('--production') || process.env.NODE_ENV === 'production';
+    const tsx = join(studio, 'node_modules', '.bin', 'tsx');
+    const args = ['server.ts', ...(production ? ['--production'] : []), ...(process.argv.includes('--open') ? ['--open'] : [])];
+    const child = spawn(process.execPath, [tsx, ...args], {
+      detached: true, stdio: ['ignore', log, log], cwd: studio, env: process.env,
+    });
+    child.unref();
+    engine.close();
+    listener?.close(() => { db.close(); process.exit(0); });
+    listener?.closeAllConnections();
+  }
   const routes = studioRoutes({
     db, engine, databasePath, plugins: new PluginRegistry(join(data, 'plugins')),
     vulkanReport: join(motor, 'build', 'web', 'vulkan-report.json'),
     vulkanPreview: new VulkanPreview(motor),
     musicDirectory: resolve(process.env.STUDIO_MUSIC_DIR || join(root, 'virtual musics')),
+    renderModeFile: join(data, 'render-mode.json'),
+    restart: restartServer,
   });
 
   const app = express();
@@ -73,19 +90,32 @@ async function main() {
   };
   app.use(handleError);
 
-  const listener = app.listen(port, host, () => {
-    const url = 'http://' + (host === '0.0.0.0' ? '127.0.0.1' : host) + ':' + port;
-    console.log('Smart Home Simulation Studio listening on ' + url);
-    if (process.platform === 'win32' && process.argv.includes('--open') && process.env.STUDIO_NO_OPEN !== '1') {
-      const browser = spawn('rundll32.exe', ['url.dll,FileProtocolHandler', url], { stdio: 'ignore', windowsHide: true });
-      browser.on('error', () => { console.log('Open Studio at ' + url); });
-      browser.unref();
-    }
-  });
+  function listen(attempt = 0) {
+    const server = app.listen(port, host, () => {
+      const url = 'http://' + (host === '0.0.0.0' ? '127.0.0.1' : host) + ':' + port;
+      console.log('Smart Home Simulation Studio listening on ' + url);
+      if (process.platform === 'win32' && process.argv.includes('--open') && process.env.STUDIO_NO_OPEN !== '1') {
+        const browser = spawn('rundll32.exe', ['url.dll,FileProtocolHandler', url], { stdio: 'ignore', windowsHide: true });
+        browser.on('error', () => { console.log('Open Studio at ' + url); });
+        browser.unref();
+      }
+    });
+    server.on('error', (error: NodeJS.ErrnoException) => {
+      if (error.code === 'EADDRINUSE' && attempt < 30) {
+        server.close();
+        setTimeout(() => listen(attempt + 1), 500);
+      } else {
+        console.error(error);
+        process.exitCode = 1;
+      }
+    });
+    listener = server;
+  }
+  listen();
   function stop() {
     engine.close();
-    listener.close(() => { db.close(); process.exit(0); });
-    listener.closeAllConnections();
+    listener?.close(() => { db.close(); process.exit(0); });
+    listener?.closeAllConnections();
   }
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);

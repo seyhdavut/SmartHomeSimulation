@@ -109,6 +109,7 @@ export interface RunProgress { run: RunSummary; frames: EngineFrame[] }
 export interface Track { id: string; name: string }
 export interface StudioAccount { id: string; email: string; name: string; role: string }
 export interface VulkanStatus { device: string; errors: number; warnings: number; loaderWarnings: number; engineVersion: string }
+export type RenderMode = 'three_js' | 'vulkan';
 
 export function studioApi(base: string, token: string) {
   const api = new StudioClient(base, token);
@@ -135,6 +136,8 @@ export function studioApi(base: string, token: string) {
     vulkan: () => api.json<VulkanStatus | null>('/render/vulkan/status'),
     vulkanPreview: async (id: string, room: string) =>
       (await api.request(runPath(id) + '/vulkan-preview?room=' + encodeURIComponent(room), undefined, 25_000)).blob(),
+    renderMode: () => api.json<{ mode: RenderMode }>('/settings/render-mode'),
+    setRenderMode: (mode: RenderMode) => api.json<{ mode: RenderMode }>('/settings/render-mode', { mode }),
   };
 }
 
