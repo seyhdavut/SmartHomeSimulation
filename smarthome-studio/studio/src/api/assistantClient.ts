@@ -62,9 +62,10 @@ export async function testAssistantConnection(
   });
   const payload = (await res.json().catch(() => ({}))) as Partial<AssistantConnectionTestResponse> & {
     error?: string;
+    message?: string;
   };
   if (!res.ok || !payload.ok) {
-    throw new Error(payload.error || `Connection test failed (HTTP ${res.status}).`);
+    throw new Error(payload.error || payload.message || `Connection test failed (HTTP ${res.status}).`);
   }
   return {
     ok: true,
@@ -103,8 +104,8 @@ async function streamGeminiTurn(params: {
   });
 
   if (!res.ok) {
-    const errJson = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(errJson.error || `Assistant API failed with HTTP ${res.status}.`);
+    const errJson = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+    throw new Error(errJson.error || errJson.message || `Assistant API failed with HTTP ${res.status}.`);
   }
 
   if (!res.body) {

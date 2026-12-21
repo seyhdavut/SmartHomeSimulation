@@ -81,8 +81,9 @@ export class GeminiClient {
       signal: config.abortSignal ? AbortSignal.any([config.abortSignal, timeout]) : timeout,
     });
     if (!response.ok) {
-      await response.body?.cancel();
-      throw new Error('Gemini HTTP ' + response.status);
+      const errorBody = await response.text().catch(() => '');
+      console.error(`[gemini] request failed: HTTP ${response.status} ${response.statusText} — ${errorBody}`);
+      throw new Error(`Gemini HTTP ${response.status}: ${errorBody || response.statusText}`);
     }
     return response;
   }

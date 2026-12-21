@@ -9,6 +9,7 @@ import {
   Type,
 } from './gemini';
 import { GeminiClient } from './gemini';
+import { ASSISTANT_MODELS, DEFAULT_ASSISTANT_MODEL } from '../src/assistant/models';
 import { ASSISTANT_FUNCTION_REGISTRY } from '../src/assistant/registry';
 import { detectPromptInjection } from '../src/assistant/ruleEngine';
 import { ParameterSchemaField, SchemaTypeName } from '../src/assistant/types';
@@ -20,8 +21,7 @@ import {
   LanguageCode,
 } from '../src/i18n';
 
-const DEFAULT_MODEL = 'gemini-4-hydrogen';
-const ALLOWED_MODELS = new Set<string>(['gemini-4-hydrogen', 'gemini-3.1-flash-lite']);
+const ALLOWED_MODELS = new Set(ASSISTANT_MODELS);
 
 const SYSTEM_INSTRUCTION = `You are the System Control Assistant embedded inside Smart Home Simulation Studio.
 Your role is to help developers and engineers monitor, diagnose, navigate, and control the simulation platform through natural language using the declared operational tools.
@@ -191,16 +191,18 @@ function writeSseEvent(res: Response, event: string, data: unknown): void {
 
 export function assistantRoutes(authorize: (req: Request) => unknown) {
   const router = Router();
+  const configuredModel = () => {
+    const model = process.env.GEMINI_MODEL?.trim();
+    return model && ALLOWED_MODELS.has(model) ? model : DEFAULT_ASSISTANT_MODEL;
+  };
   const requireSession = (req: Request, _res: Response, next: NextFunction) => {
     try { authorize(req); next(); } catch (error) { next(error); }
   };
 
   router.get('/status', (_req, res) => {
-    const envModel = process.env.GEMINI_MODEL?.trim();
-    const defaultModel = envModel && ALLOWED_MODELS.has(envModel) ? envModel : DEFAULT_MODEL;
     res.json({
       configured: Boolean(process.env.GEMINI_API_KEY?.trim()),
-      defaultModel,
+      defaultModel: configuredModel(),
       allowedModels: Array.from(ALLOWED_MODELS),
     });
   });
@@ -219,7 +221,7 @@ export function assistantRoutes(authorize: (req: Request) => unknown) {
     const requestedModel =
       typeof body?.model === 'string' && body.model.trim()
         ? body.model.trim()
-        : DEFAULT_MODEL;
+        : configuredModel();
 
     if (!ALLOWED_MODELS.has(requestedModel)) {
       res.status(400).json({
@@ -247,6 +249,7 @@ export function assistantRoutes(authorize: (req: Request) => unknown) {
         latencyMs: Date.now() - startedAt,
       });
     } catch (err) {
+      console.error('[assistant] /test request failed:', err);
       const mapped = formatGeminiError(err, lang);
       res.status(mapped.status).json({ error: mapped.message });
     }
@@ -274,7 +277,7 @@ export function assistantRoutes(authorize: (req: Request) => unknown) {
 
     const requestedModel = typeof body.model === 'string' && body.model.trim()
       ? body.model.trim()
-      : DEFAULT_MODEL;
+      : configuredModel();
 
     if (!ALLOWED_MODELS.has(requestedModel)) {
       res.status(400).json({
@@ -424,6 +427,7 @@ ${contextJson}`;
         res.end();
         return;
       }
+      console.error('[assistant] /chat stream failed:', err);
       const mapped = formatGeminiError(err, lang);
       writeSseEvent(res, 'error', { status: mapped.status, message: mapped.message });
       res.end();
