@@ -87,7 +87,19 @@ export const AlgorithmSchema = z.object({
   artifact: artifact.optional(),
 });
 export type AlgorithmSelection = z.infer<typeof AlgorithmSchema>;
-export type AlgorithmOption = AlgorithmSelection & { label: string; kind: 'controller' | 'route' };
+export interface AlgorithmParamSchema {
+  key: string;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  unit: string;
+}
+export type AlgorithmOption = AlgorithmSelection & {
+  label: string;
+  kind: 'controller' | 'route';
+  paramSchema?: AlgorithmParamSchema[];
+};
 
 const action = z.object({
   deviceId: identifier, power: z.boolean().optional(), setpoint: setpoint.optional(),

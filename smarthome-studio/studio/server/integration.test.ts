@@ -41,6 +41,7 @@ test('Java, SQLite and HTTP cover rule chaining, delayed sampling, replay, auth 
     app.use(express.json());
     app.use('/api', studioRoutes({ db, engine, plugins, databasePath: file,
       vulkanReport: join(motor, 'build/web/vulkan-report.json'), vulkanPreview: new VulkanPreview(motor), musicDirectory,
+      renderModeFile: join(dir, 'render-mode.json'), restart: () => {},
     }).router);
     const handleError: ErrorRequestHandler = (error, _req, res, _next) => {
       res.status(error instanceof ApiError ? error.status : 500).json({ message: String(error.message) });
