@@ -114,6 +114,16 @@ export interface TranslationBundle {
     tabs: {
       appearance: string;
       language: string;
+      rendering: string;
+    };
+    rendering: {
+      sectionTitle: string;
+      sectionDesc: string;
+      threeJs: { name: string; desc: string };
+      vulkan: { name: string; desc: string };
+      vulkanUnavailable: string;
+      restarting: string;
+      restartError: string;
     };
     languageSectionTitle: string;
     languageSectionDesc: string;
@@ -277,6 +287,8 @@ export interface TranslationBundle {
       thermalHeatmapPass: string;
       airflowVectorPass: string;
       co2DispersionPass: string;
+      humidityFieldPass: string;
+      lightFieldPass: string;
       wallOcclusionCulling: string;
     };
     framebuffer: string;

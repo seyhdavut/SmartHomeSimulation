@@ -5,12 +5,15 @@ import {
   Cpu,
   Globe,
   Loader2,
+  Monitor,
   Palette,
   RotateCcw,
   Sparkles,
   X,
 } from 'lucide-react';
+import { checkBackendHealth, errorMessage, type RenderMode, type StudioApi } from '../api/client';
 import { testAssistantConnection } from '../api/assistantClient';
+import { ASSISTANT_MODELS, DEFAULT_ASSISTANT_MODEL } from '../assistant/models';
 import { usePreferences } from '../context/PreferencesContext';
 import { formatMessage, LANGUAGE_LIST } from '../i18n';
 import {
@@ -23,19 +26,23 @@ import {
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
-  initialTab?: 'appearance' | 'language';
+  initialTab?: 'appearance' | 'language' | 'rendering';
   selectedModel?: string;
   allowedModels?: string[];
   onSelectModel?: (model: string) => void;
+  api?: StudioApi | null;
+  backendUrl?: string;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   isOpen,
   onClose,
   initialTab = 'appearance',
-  selectedModel = 'gemini-4-hydrogen',
-  allowedModels = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'],
+  selectedModel = DEFAULT_ASSISTANT_MODEL,
+  allowedModels = ASSISTANT_MODELS,
   onSelectModel,
+  api = null,
+  backendUrl,
 }) => {
   const {
     prefs,
@@ -49,9 +56,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     resetPreferences,
   } = usePreferences();
 
-  const [activeTab, setActiveTab] = useState<'appearance' | 'language'>(initialTab);
+  const [activeTab, setActiveTab] = useState<'appearance' | 'language' | 'rendering'>(initialTab);
   const [testingConn, setTestingConn] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [renderMode, setRenderModeState] = useState<RenderMode | null>(null);
+  const [vulkanAvailable, setVulkanAvailable] = useState(false);
+  const [renderModeError, setRenderModeError] = useState('');
+  const [restarting, setRestarting] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -59,6 +70,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setTestResult(null);
     }
   }, [isOpen, initialTab]);
+
+  useEffect(() => {
+    if (!isOpen || !api) return;
+    void api.renderMode().then((res) => setRenderModeState(res.mode)).catch(() => {});
+    void api.vulkan().then((status) => setVulkanAvailable(status !== null)).catch(() => setVulkanAvailable(false));
+  }, [isOpen, api]);
+
+  const handleSelectRenderMode = async (mode: RenderMode) => {
+    if (!api || restarting || mode === renderMode) return;
+    setRenderModeError('');
+    try {
+      await api.setRenderMode(mode);
+      setRenderModeState(mode);
+      setRestarting(true);
+      const url = backendUrl ?? window.location.origin;
+      const poll = async () => {
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        for (let attempt = 0; attempt < 40; attempt += 1) {
+          const health = await checkBackendHealth(url);
+          if (health.connected) { window.location.reload(); return; }
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+        }
+        window.location.reload();
+      };
+      void poll();
+    } catch (err) {
+      setRenderModeError(errorMessage(err));
+    }
+  };
 
   const handleTestConnection = async () => {
     setTestingConn(true);
@@ -169,11 +209,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <Globe className="w-3.5 h-3.5" />
             <span>{t.settings.tabs.language}</span>
           </button>
+
+          <button
+            type="button"
+            data-testid="settings-tab-rendering"
+            onClick={() => setActiveTab('rendering')}
+            className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+              activeTab === 'rendering'
+                ? `${themeSpec.accentTextClass} border-current`
+                : 'text-slate-600 dark:text-slate-400 border-transparent hover:text-slate-900 dark:hover:text-slate-200'
+            }`}
+          >
+            <Monitor className="w-3.5 h-3.5" />
+            <span>{t.settings.tabs.rendering}</span>
+          </button>
         </div>
 
         {/* Scrollable Content */}
         <div className="p-6 overflow-y-auto space-y-6 flex-1 min-h-0">
-          {activeTab === 'appearance' ? (
+          {activeTab === 'appearance' && (
             <>
               {/* Themes */}
               <section className="space-y-3">
@@ -439,7 +493,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </section>
               )}
             </>
-          ) : (
+          )}
+          {activeTab === 'language' && (
             <section className="space-y-3">
               <div>
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
@@ -480,6 +535,77 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         </div>
                       </div>
                       {isSelected && <Check className={`w-4 h-4 shrink-0 ${themeSpec.accentTextClass}`} />}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+          {activeTab === 'rendering' && (
+            <section className="space-y-3" data-testid="settings-rendering-section">
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                  {t.settings.rendering.sectionTitle}
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                  {t.settings.rendering.sectionDesc}
+                </p>
+              </div>
+
+              {renderModeError && (
+                <div className="rounded-xl border px-3.5 py-2 text-xs font-medium border-rose-500/40 bg-rose-500/12 text-rose-700 dark:text-rose-300">
+                  {renderModeError}
+                </div>
+              )}
+
+              {restarting && (
+                <div
+                  data-testid="render-mode-restarting"
+                  className="rounded-xl border px-3.5 py-2 text-xs font-medium flex items-center gap-2 border-sky-500/40 bg-sky-500/12 text-sky-700 dark:text-sky-300"
+                >
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  {t.settings.rendering.restarting}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {(['three_js', 'vulkan'] as const).map((mode) => {
+                  const isSelected = renderMode === mode;
+                  const disabled = !api || restarting || (mode === 'vulkan' && !vulkanAvailable);
+                  const copy = mode === 'three_js' ? t.settings.rendering.threeJs : t.settings.rendering.vulkan;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      data-testid={`render-mode-option-${mode}`}
+                      disabled={disabled}
+                      onClick={() => void handleSelectRenderMode(mode)}
+                      className={`text-left p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-2 disabled:opacity-50 disabled:cursor-not-allowed ${
+                        isSelected
+                          ? themeSpec.chipActiveClass
+                          : 'studio-glass-card border-slate-300/70 dark:border-white/10 hover:border-slate-400 dark:hover:border-white/25'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <Monitor className={`w-4 h-4 ${isSelected ? themeSpec.accentTextClass : 'text-slate-500'}`} />
+                        {isSelected && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-black/15 dark:bg-white/10">
+                            <Check className="w-3 h-3" />
+                            {t.settings.activeLabel}
+                          </span>
+                        )}
+                      </div>
+                      <div>
+                        <div className="text-xs font-semibold">{copy.name}</div>
+                        <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 leading-snug">
+                          {copy.desc}
+                        </div>
+                        {mode === 'vulkan' && !vulkanAvailable && (
+                          <div className="text-[11px] text-amber-600 dark:text-amber-400 mt-1 leading-snug">
+                            {t.settings.rendering.vulkanUnavailable}
+                          </div>
+                        )}
+                      </div>
                     </button>
                   );
                 })}
