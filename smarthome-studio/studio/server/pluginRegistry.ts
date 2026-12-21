@@ -2,18 +2,28 @@
 import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { AlgorithmSchema, type AlgorithmOption, type AlgorithmSelection, type ExperimentDefinition } from '../src/domain/experiment';
+import { AlgorithmSchema, type AlgorithmOption, type AlgorithmParamSchema, type AlgorithmSelection, type ExperimentDefinition } from '../src/domain/experiment';
 import { ApiError } from './errors';
+
+const paramSchemaEntry = z.object({
+  key: z.string().trim().min(1).max(60),
+  label: z.string().trim().min(1).max(100),
+  min: z.number(), max: z.number(), step: z.number().positive(), unit: z.string().max(16),
+});
 
 const descriptor = AlgorithmSchema.extend({
   label: z.string().trim().min(1).max(100),
   kind: z.enum(['controller', 'route']),
+  paramSchema: z.array(paramSchemaEntry).max(12).optional(),
 }).refine(entry => entry.artifact !== undefined, 'Plugin requires an artifact');
+
+const DEADBAND: AlgorithmParamSchema = { key: 'deadband', label: 'Deadband', min: .05, max: 5, step: .05, unit: '°C' };
+const GAIN: AlgorithmParamSchema = { key: 'gain', label: 'Gain', min: .02, max: 2, step: .01, unit: '' };
 
 export const BUILTIN_ALGORITHMS: AlgorithmOption[] = [
   { kind: 'controller', id: 'manual', label: 'Manual', parameters: {} },
-  { kind: 'controller', id: 'hysteresis', label: 'Java Hysteresis', parameters: { deadband: .5 } },
-  { kind: 'controller', id: 'proportional', label: 'Java Proportional', parameters: { deadband: .1, gain: 1 / 3 } },
+  { kind: 'controller', id: 'hysteresis', label: 'Java Hysteresis', parameters: { deadband: .5 }, paramSchema: [DEADBAND] },
+  { kind: 'controller', id: 'proportional', label: 'Java Proportional', parameters: { deadband: .1, gain: 1 / 3 }, paramSchema: [DEADBAND, GAIN] },
   { kind: 'route', id: 'row-sweep', label: 'Java Row Sweep', parameters: {} },
   { kind: 'route', id: 'nearest-cell', label: 'Java Nearest Cell', parameters: {} },
 ];
