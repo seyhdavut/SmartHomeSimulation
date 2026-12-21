@@ -10,7 +10,7 @@ import {
 } from './gemini';
 import { GeminiClient } from './gemini';
 import { ASSISTANT_MODELS, DEFAULT_ASSISTANT_MODEL } from '../src/assistant/models';
-import { ASSISTANT_FUNCTION_REGISTRY } from '../src/assistant/registry';
+import { ASSISTANT_FUNCTION_REGISTRY, PROHIBITED_CAPABILITIES } from '../src/assistant/registry';
 import { detectPromptInjection } from '../src/assistant/ruleEngine';
 import { ParameterSchemaField, SchemaTypeName } from '../src/assistant/types';
 import {
@@ -22,6 +22,15 @@ import {
 } from '../src/i18n';
 
 const ALLOWED_MODELS = new Set(ASSISTANT_MODELS);
+
+// Authoritative, server-side action allowlist. The client-side ruleEngine mirrors this for UX,
+// but only this check is trustworthy: it is the one place a modified/bypassed frontend cannot
+// reach around. Any function call whose name isn't a registered tool — or is explicitly
+// prohibited (source/file/shell/SQL access) — is dropped before it ever reaches the client.
+const ALLOWED_FUNCTION_NAMES = new Set(ASSISTANT_FUNCTION_REGISTRY.map((fn) => fn.name));
+function isFunctionCallAllowed(name: string): boolean {
+  return ALLOWED_FUNCTION_NAMES.has(name) && !PROHIBITED_CAPABILITIES.has(name);
+}
 
 const SYSTEM_INSTRUCTION = `You are the System Control Assistant embedded inside Smart Home Simulation Studio.
 Your role is to help developers and engineers monitor, diagnose, navigate, and control the simulation platform through natural language using the declared operational tools.
@@ -400,11 +409,16 @@ ${contextJson}`;
               accumulatedParts.push(part);
             }
             if (part.functionCall && part.functionCall.name) {
-              functionCalls.push({
-                id: part.functionCall.id,
-                name: part.functionCall.name,
-                args: (part.functionCall.args as Record<string, unknown>) || {},
-              });
+              if (isFunctionCallAllowed(part.functionCall.name)) {
+                functionCalls.push({
+                  id: part.functionCall.id,
+                  name: part.functionCall.name,
+                  args: (part.functionCall.args as Record<string, unknown>) || {},
+                });
+              } else {
+                console.error(`[assistant] blocked disallowed function call from model: ${part.functionCall.name}`);
+                accumulatedParts.pop();
+              }
             }
           }
         }
