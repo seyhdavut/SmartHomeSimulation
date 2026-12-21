@@ -24,6 +24,7 @@ import {
   SEED_VULKAN_CONFIG,
 } from './data/seedProject';
 import { createControllerDraft } from './data/controllerDraft';
+import { ASSISTANT_MODELS, DEFAULT_ASSISTANT_MODEL } from './assistant/models';
 import {
   checkBackendHealth,
   getSavedBackendUrl,
@@ -61,7 +62,7 @@ import { TopBar } from './components/TopBar';
 import { StudioToolbar } from './components/StudioToolbar';
 import { BlueprintDesigner } from './components/BlueprintDesigner';
 import { DevicesPanel } from './components/DevicesPanel';
-import { AutomationStudio } from './components/AutomationStudio';
+import { ProductDesigner } from './components/ProductDesigner';
 import { BenchmarkSuite } from './components/BenchmarkSuite';
 import { BackendSettingsModal } from './components/BackendSettingsModal';
 import { SettingsModal } from './components/SettingsModal';
@@ -114,12 +115,13 @@ export default function App() {
   });
   const [backendModalOpen, setBackendModalOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<'appearance' | 'language'>('appearance');
+  const [settingsTab, setSettingsTab] = useState<'appearance' | 'language' | 'rendering'>('appearance');
   const [dialog, setDialog] = useState<'pipeline' | 'experiments' | 'account' | null>(null);
 
   // Studio Workspace State
   const [activeModule, setActiveModule] = useState<StudioModule>(StudioModule.BLUEPRINT);
   const [physicsViewMode, setPhysicsViewMode] = useState<RenderViewMode>('three_3d');
+  const [engineMode, setEngineMode] = useState<'three_3d' | 'vulkan_pipeline'>('three_3d');
   const [rooms, setRooms] = useState<Room[]>(SEED_ROOMS);
   const [portals, setPortals] = useState<WallPortal[]>(SEED_PORTALS);
   const [devices, setDevices] = useState<VirtualDevice[]>(SEED_DEVICES);
@@ -140,8 +142,8 @@ export default function App() {
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [aiEnabled, setAiEnabled] = useState(true);
   const [selectedModel, setSelectedModel] = useState(() => {
-    if (typeof window === 'undefined') return 'gemini-4-hydrogen';
-    return window.localStorage.getItem('simstudio_ai_model_v1') || 'gemini-4-hydrogen';
+    if (typeof window === 'undefined') return DEFAULT_ASSISTANT_MODEL;
+    return window.localStorage.getItem('simstudio_ai_model_v2') || DEFAULT_ASSISTANT_MODEL;
   });
   const [assistantStatus, setAssistantStatus] = useState<AssistantStatusResponse | null>(null);
   const [assistantMessages, setAssistantMessages] = useState<ChatMessage[]>([]);
@@ -214,6 +216,17 @@ export default function App() {
     return () => { current = false; window.clearInterval(timer); };
   }, [backendUrl]);
 
+  // Load the server-wide render engine choice (Settings → Rendering). This is a fixed,
+  // process-level setting — switching it restarts the whole Studio server.
+  useEffect(() => {
+    if (!api) return;
+    let current = true;
+    void api.renderMode().then(res => {
+      if (current) setEngineMode(res.mode === 'vulkan' ? 'vulkan_pipeline' : 'three_3d');
+    }).catch(() => {});
+    return () => { current = false; };
+  }, [api]);
+
   const authenticate = useCallback((updated: UserSession | null) => {
     saveSession(updated);
     setSession(updated);
@@ -235,14 +248,15 @@ export default function App() {
       .then((status) => {
         setAssistantStatus(status);
         setSelectedModel((prev) =>
-          status.allowedModels.includes(prev) ? prev : status.defaultModel
+          window.localStorage.getItem('simstudio_ai_model_v2') && status.allowedModels.includes(prev)
+            ? prev : status.defaultModel
         );
       })
       .catch(() => {
         setAssistantStatus({
           configured: false,
-          defaultModel: 'gemini-4-hydrogen',
-          allowedModels: ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'],
+          defaultModel: DEFAULT_ASSISTANT_MODEL,
+          allowedModels: ASSISTANT_MODELS,
         });
       });
   }, []);
@@ -251,7 +265,7 @@ export default function App() {
     setSelectedModel(model);
     if (typeof window !== 'undefined') {
       try {
-        window.localStorage.setItem('simstudio_ai_model_v1', model);
+        window.localStorage.setItem('simstudio_ai_model_v2', model);
       } catch {
         // ignore quota errors
       }
@@ -693,7 +707,7 @@ export default function App() {
           initialTab={settingsTab}
           selectedModel={selectedModel}
           allowedModels={
-            assistantStatus?.allowedModels ?? ['gemini-4-hydrogen', 'gemini-3.1-flash-lite']
+            assistantStatus?.allowedModels ?? ASSISTANT_MODELS
           }
           onSelectModel={handleSelectModel}
           onClose={() => setSettingsOpen(false)}
@@ -798,19 +812,15 @@ export default function App() {
           </DevicesPanel>
         )}
 
-        {activeModule === StudioModule.AUTOMATION && (
-          <AutomationStudio
-            plugins={plugins}
+        {activeModule === StudioModule.AUTOMATION && api && (
+          <ProductDesigner
+            api={api}
+            rooms={rooms}
+            devices={devices}
+            pipeline={pipeline}
             traces={traces}
-            onUpdatePlugin={(pluginId, patch) =>
-              setPlugins((prev) =>
-                prev.map((p) => (p.id === pluginId ? { ...p, ...patch } : p))
-              )
-            }
-            onAddPlugin={(plugin) => setPlugins((prev) => [...prev, plugin])}
-            onCompilePlugin={async (pluginId) => {
-              await handleCompilePlugin(pluginId);
-            }}
+            onAddDevice={(device) => setDevices((prev) => [...prev, device])}
+            onApplyPipeline={setPipeline}
           />
         )}
 
@@ -827,7 +837,8 @@ export default function App() {
             connection={connection}
             authToken={session.token}
             runId={simulation.run?.id}
-            viewMode={physicsViewMode}
+            engineMode={engineMode}
+            viewMode={physicsViewMode === 'physics_2d' ? 'physics_2d' : engineMode}
             onChangeViewMode={setPhysicsViewMode}
             onUpdateEnv={(patch) => setEnv((prev) => ({ ...prev, ...patch }))}
             onUpdateVulkan={(patch) => setVulkanConfig((prev) => ({ ...prev, ...patch }))}
@@ -913,10 +924,12 @@ export default function App() {
         initialTab={settingsTab}
         selectedModel={selectedModel}
         allowedModels={
-          assistantStatus?.allowedModels ?? ['gemini-4-hydrogen', 'gemini-3.1-flash-lite']
+          assistantStatus?.allowedModels ?? ASSISTANT_MODELS
         }
         onSelectModel={handleSelectModel}
         onClose={() => setSettingsOpen(false)}
+        api={api}
+        backendUrl={backendUrl}
       />
       </div>
       <WaterDropOverlay />
