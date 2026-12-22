@@ -21,14 +21,14 @@
 
 ## Doğrulama ortamı ve sınırlar
 
-- Java çekirdeğindeki 22 kontrol ve Studio’daki 26 test geçti. Studio strict TypeScript kontrolü, npm kurulumu ve Vite üretim derlemesi uyarısız tamamlandı.
+- 3 Aralık temizlik sonrası Java çekirdeğindeki 22 kontrol ve Studio’daki 25 test geçti. Strict TypeScript kontrolü ve Vite üretim derlemesi de tamamlandı. Tarayıcı test sonuçları önceki uçtan uca çalıştırmaya aittir.
 - Chrome 158.0.8127.89, Edge 158.0.4370.45 ve Playwright Firefox 159.0 üzerinde giriş, oda çizimi, cihaz ekleme, sensör gecikmesi, WAV oynatma, ses düzeyi, Java simülasyonu, canlı Three.js animasyonu, Vulkan PNG ve kayıtlı kareye dönme geçti. Chrome ve Edge’in başsız grafik sürücüsü dört ReadPixels performans mesajı verdi. Bunlar test çıktısında ayrı olarak kaydedildi.
 - HTTP entegrasyon testi bağlantı ve arıza ayrımını, iki saniye gecikmeli sensörü, AND/OR ve zincirleme kuralı, rol yetkisini, parola yenilemeyi, SQLite bütünlüğünü, yeniden başlama sonrası devamı, JAR sürüm sabitlemesini, durumlu bir Java eklentisini, WAV/WAW yanıtlarını ve Vulkan PNG yanıtını kontrol etti.
 - Windows x64, Node.js 24.20 ve JDK 26 üzerinden Java 21 hedefi.
 - Java Vulkan testi NVIDIA GeForce RTX 3060 Laptop GPU’da 640 × 360 piksel kare ve 25 farklı renk üretti. Vulkan API aygıt sürümü 1.4. Uygulamanın istediği sürüm 1.3. Khronos doğrulamasında **0 ERROR, 0 WARNING**. Host yükleyicisi OBS katmanının iki kaydı için bir uyarı verdi. JDK 26 da arşivdeki LWJGL 3.3.6’nın Unsafe çağrısı için bir uyumluluk uyarısı verdi.
 - Örnek süpürge ve kontrolcüler sanal modellerdir. Xiaomi veya başka bir markanın fiziksel cihazı bağlanmadı. Navigasyon oda bazlı bir ızgaradır. Donanım doğrulaması için gerçek SDK adaptörü, gecikme ölçümleri ve bir cihazdan karşılaştırılabilir görev kayıtları gerekir.
 - CFD çözücüsü açık iştir. Mevcut analitik jetin aktif fana tepki verdiği ve oda modelinin soğuma ve enerji toplama testleri doğrulandı. Kabul için basınç ve hız çözücüsü, sınır koşulları, ağ ve zaman adımı yakınsaması, kütle korunumu ve ölçülmüş oda akışı karşılaştırması gerekir.
-- Java arşivindeki eski Swing uygulaması yardımcı kaynak olarak bulunur. Üretim tarayıcı testlerinin kapsamı web girişidir. Gemini canlı hizmeti, harici donanım ve geliştirici makinesi dışındaki GPU’lar bu doğrulamanın kapsamına alınmadı.
+- Üretim tarayıcı testlerinin kapsamı web girişidir. Gemini canlı hizmeti, harici donanım ve geliştirici makinesi dışındaki GPU’lar bu doğrulamanın kapsamına alınmadı.
 
 ## Virtual X1 örnek karşılaştırması
 
