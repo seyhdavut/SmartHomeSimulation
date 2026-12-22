@@ -83,6 +83,22 @@ export const ru: TranslationBundle = {
     tabs: {
       appearance: 'Темы и Фоны',
       language: 'Язык (12)',
+      rendering: 'Движок рендеринга',
+    },
+    rendering: {
+      sectionTitle: 'Движок рендеринга',
+      sectionDesc: 'Выберите нативный движок для экрана 3D и физики. Переключение перезапускает сервер Studio, поэтому одновременно работает только один движок.',
+      threeJs: {
+        name: 'Three.js',
+        desc: 'Рендерер WebGL2, работает на любом GPU.',
+      },
+      vulkan: {
+        name: 'Vulkan',
+        desc: 'Нативный Java Vulkan-конвейер, требует пройденного теста хоста.',
+      },
+      vulkanUnavailable: 'Проверка Vulkan на этой машине ещё не зафиксирована.',
+      restarting: 'Перезапуск Studio…',
+      restartError: 'Перезапуск не удался. Обновите страницу вручную.',
     },
     languageSectionTitle: 'Интерфейс, правила чат-бота и локализация',
     languageSectionDesc:
@@ -327,6 +343,8 @@ export const ru: TranslationBundle = {
       thermalHeatmapPass: 'Тепловая карта поля',
       airflowVectorPass: 'Векторы воздушных потоков',
       co2DispersionPass: 'Слой рассеивания CO₂',
+      humidityFieldPass: 'Слой поля влажности',
+      lightFieldPass: 'Слой светового поля',
       wallOcclusionCulling: 'Отсечение невидимых стен',
     },
     framebuffer: 'Буфер кадра',

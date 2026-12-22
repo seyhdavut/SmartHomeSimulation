@@ -79,6 +79,22 @@ export const ar: TranslationBundle = {
     tabs: {
       appearance: 'السمات والخلفيات',
       language: 'اللغة (12)',
+      rendering: 'محرك العرض',
+    },
+    rendering: {
+      sectionTitle: 'محرك العرض',
+      sectionDesc: 'اختر المحرك الأصلي الذي يشغّل شاشة الأبعاد الثلاثية والفيزياء. تبديل المحرك يعيد تشغيل خادم Studio بحيث يعمل محرك واحد فقط في كل مرة.',
+      threeJs: {
+        name: 'Three.js',
+        desc: 'عارض WebGL2، يعمل على أي كرت رسومات.',
+      },
+      vulkan: {
+        name: 'Vulkan',
+        desc: 'خط أنابيب Vulkan الأصلي في جافا، يتطلب اجتياز اختبار قدرة المضيف.',
+      },
+      vulkanUnavailable: 'لم يتم تسجيل التحقق من Vulkan على هذا الجهاز بعد.',
+      restarting: 'جارٍ إعادة تشغيل Studio…',
+      restartError: 'فشلت إعادة التشغيل. أعد تحميل الصفحة يدويًا.',
     },
     languageSectionTitle: 'الواجهة وقواعد المساعد والترجمة',
     languageSectionDesc:
@@ -316,6 +332,8 @@ export const ar: TranslationBundle = {
       thermalHeatmapPass: 'خريطة الحرارة الحرارية',
       airflowVectorPass: 'متجهات سرعة الهواء',
       co2DispersionPass: 'طبقة انتشار CO₂',
+      humidityFieldPass: 'طبقة حقل الرطوبة',
+      lightFieldPass: 'طبقة حقل الإضاءة',
       wallOcclusionCulling: 'استبعاد الحجب بالجدران',
     },
     framebuffer: 'ذاكرة الإطار',
