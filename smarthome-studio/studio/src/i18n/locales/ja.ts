@@ -79,6 +79,22 @@ export const ja: TranslationBundle = {
     tabs: {
       appearance: 'テーマと背景',
       language: '言語 (12)',
+      rendering: 'レンダリングエンジン',
+    },
+    rendering: {
+      sectionTitle: 'レンダリングエンジン',
+      sectionDesc: '3D・物理画面を駆動するネイティブエンジンを選択します。エンジンを切り替えると Studio サーバーが再起動し、常に1つのエンジンのみが動作します。',
+      threeJs: {
+        name: 'Three.js',
+        desc: 'WebGL2 レンダラー。あらゆる GPU で動作します。',
+      },
+      vulkan: {
+        name: 'Vulkan',
+        desc: 'ネイティブ Java Vulkan パイプライン。ホストの能力テスト合格が必要です。',
+      },
+      vulkanUnavailable: 'このマシンではまだ Vulkan 検証が記録されていません。',
+      restarting: 'Studio を再起動しています…',
+      restartError: '再起動に失敗しました。ページを手動で再読み込みしてください。',
     },
     languageSectionTitle: 'UI・チャットボット規則・多言語化',
     languageSectionDesc:
@@ -317,6 +333,8 @@ export const ja: TranslationBundle = {
       thermalHeatmapPass: '熱分布ヒートマップ',
       airflowVectorPass: '気流速度ベクトル',
       co2DispersionPass: 'CO₂ 拡散オーバーレイ',
+      humidityFieldPass: '湿度フィールドオーバーレイ',
+      lightFieldPass: '照度フィールドオーバーレイ',
       wallOcclusionCulling: '壁オクルージョンカリング',
     },
     framebuffer: 'フレームバッファ',

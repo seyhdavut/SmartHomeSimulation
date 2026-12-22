@@ -83,6 +83,22 @@ export const en: TranslationBundle = {
     tabs: {
       appearance: 'Themes & Backgrounds',
       language: 'Language (12)',
+      rendering: 'Rendering',
+    },
+    rendering: {
+      sectionTitle: 'Rendering Engine',
+      sectionDesc: 'Choose the native engine that drives the 3D & Physics stage. Switching engines restarts the Studio server so only one engine ever runs.',
+      threeJs: {
+        name: 'Three.js',
+        desc: 'WebGL2 renderer, runs on any GPU.',
+      },
+      vulkan: {
+        name: 'Vulkan',
+        desc: 'Native Java Vulkan pipeline, requires a passed host capability test.',
+      },
+      vulkanUnavailable: 'Host Vulkan validation not recorded on this machine yet.',
+      restarting: 'Restarting Studio…',
+      restartError: 'Restart failed. Reload the page manually.',
     },
     languageSectionTitle: 'Interface, Chatbot Rules & Localization',
     languageSectionDesc:
@@ -327,6 +343,8 @@ export const en: TranslationBundle = {
       thermalHeatmapPass: 'Thermal Field Heatmap',
       airflowVectorPass: 'Airflow Velocity Vectors',
       co2DispersionPass: 'CO₂ Dispersion Overlay',
+      humidityFieldPass: 'Humidity Field Overlay',
+      lightFieldPass: 'Light / Lux Field Overlay',
       wallOcclusionCulling: 'Wall Occlusion Culling',
     },
     framebuffer: 'Framebuffer',

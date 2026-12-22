@@ -83,6 +83,22 @@ export const fr: TranslationBundle = {
     tabs: {
       appearance: 'Thèmes & Arrière-plans',
       language: 'Langue (12)',
+      rendering: 'Moteur de Rendu',
+    },
+    rendering: {
+      sectionTitle: 'Moteur de Rendu',
+      sectionDesc: "Choisissez le moteur natif qui pilote l'écran 3D & Physique. Changer de moteur redémarre le serveur Studio afin qu'un seul moteur tourne à la fois.",
+      threeJs: {
+        name: 'Three.js',
+        desc: 'Rendu WebGL2, fonctionne sur tout GPU.',
+      },
+      vulkan: {
+        name: 'Vulkan',
+        desc: 'Pipeline Vulkan natif en Java, nécessite un test de capacité hôte réussi.',
+      },
+      vulkanUnavailable: "La validation Vulkan n'a pas encore été enregistrée sur cette machine.",
+      restarting: 'Redémarrage de Studio…',
+      restartError: 'Échec du redémarrage. Rechargez la page manuellement.',
     },
     languageSectionTitle: 'Interface, Règles Chatbot & Localisation',
     languageSectionDesc:
@@ -327,6 +343,8 @@ export const fr: TranslationBundle = {
       thermalHeatmapPass: 'Carte Thermique',
       airflowVectorPass: 'Vecteurs de Flux d’Air',
       co2DispersionPass: 'Couche Dispersion CO₂',
+      humidityFieldPass: "Couche Champ d'Humidité",
+      lightFieldPass: 'Couche Champ de Lumière',
       wallOcclusionCulling: 'Occlusion par Murs',
     },
     framebuffer: 'Framebuffer',
