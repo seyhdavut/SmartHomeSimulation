@@ -26,6 +26,8 @@ npm --prefix studio start
 
 While editing the interface, you can use `npm --prefix studio run dev` after compiling the Java core. Java dependencies are in `smarthome-engine/lib`. Account and experiment data is in `data/studio.sqlite`, installed plugin JARs in `data/artifacts`. To back up, stop the server and copy the whole `data` directory.
 
+For the Gemini assistant, put your key in `studio/.env` as `GEMINI_API_KEY=...`. `.env.example` is only a sample and is not loaded by the server. Restart Studio, sign in, and use the Gemini connection test in the settings. Leave your local `studio/.env` out when sharing the package.
+
 ## First experiment
 
 1. On the **Blueprint** screen, use **Draw Room** to draw a room of at least 2 × 2 metres. Pick a device from the palette and place it in the room, or use the `+` button next to the device.
@@ -51,4 +53,5 @@ The two documents below are in Turkish.
 
 - [Integration, API, plugins and database](docs/ENTEGRASYON.md)
 - [Verification and remaining work](docs/DOGRULAMA.md)
+- [Technical presentation notes](docs/TEKNIK_ANALIZ.md) (Turkish)
 - Java engine documentation: `smarthome-engine/docs/ARCHITECTURE.md`

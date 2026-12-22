@@ -1,5 +1,5 @@
 .cache/
-data/
+/data/
 *.db
 *.sqlite
 studio/node_modules/

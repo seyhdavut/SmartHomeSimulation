@@ -37,6 +37,8 @@ if (-not (Get-Command node.exe -ErrorAction SilentlyContinue) -or
     -not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) {
     throw 'Install Node.js 24.14 or newer, including npm.'
 }
+& node -e "const [major, minor] = process.versions.node.split('.').map(Number); process.exit(major > 24 || (major === 24 && minor >= 14) ? 0 : 1)"
+if ($LASTEXITCODE -ne 0) { throw 'Install Node.js 24.14 or newer, including npm.' }
 
 if (-not $env:VULKAN_SDK) {
     $shaderCompiler = Get-Command glslc.exe -ErrorAction SilentlyContinue
@@ -64,7 +66,9 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $lock = Get-Item -LiteralPath './studio/package-lock.json'
 $installed = Get-Item -LiteralPath './studio/node_modules/.package-lock.json' -ErrorAction SilentlyContinue
-if (-not $installed -or $installed.LastWriteTimeUtc -lt $lock.LastWriteTimeUtc) {
+if (-not $installed -or $installed.LastWriteTimeUtc -lt $lock.LastWriteTimeUtc -or
+    -not (Test-Path -LiteralPath './studio/node_modules/.bin/tsx.cmd') -or
+    -not (Test-Path -LiteralPath './studio/node_modules/.bin/vite.cmd')) {
     & npm.cmd --prefix studio ci
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
