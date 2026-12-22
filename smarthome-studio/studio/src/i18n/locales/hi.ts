@@ -79,6 +79,22 @@ export const hi: TranslationBundle = {
     tabs: {
       appearance: 'थीम और बैकग्राउंड',
       language: 'भाषा (12)',
+      rendering: 'रेंडरिंग इंजन',
+    },
+    rendering: {
+      sectionTitle: 'रेंडरिंग इंजन',
+      sectionDesc: '3D और फिजिक्स स्क्रीन चलाने वाला नेटिव इंजन चुनें। इंजन बदलने पर Studio सर्वर पुनः आरंभ होता है ताकि एक समय में केवल एक ही इंजन चले।',
+      threeJs: {
+        name: 'Three.js',
+        desc: 'WebGL2 रेंडरर, किसी भी GPU पर चलता है।',
+      },
+      vulkan: {
+        name: 'Vulkan',
+        desc: 'नेटिव Java Vulkan पाइपलाइन, होस्ट क्षमता परीक्षण उत्तीर्ण होना आवश्यक है।',
+      },
+      vulkanUnavailable: 'इस मशीन पर अभी तक Vulkan सत्यापन दर्ज नहीं हुआ है।',
+      restarting: 'Studio पुनः आरंभ हो रहा है…',
+      restartError: 'पुनः आरंभ विफल रहा। पृष्ठ को मैन्युअल रूप से रीलोड करें।',
     },
     languageSectionTitle: 'इंटरफ़ेस, चैटबॉट नियम और स्थानीयकरण',
     languageSectionDesc:
@@ -321,6 +337,8 @@ export const hi: TranslationBundle = {
       thermalHeatmapPass: 'थर्मल हीटमैप पास',
       airflowVectorPass: 'एयरफ़्लो वेग वेक्टर',
       co2DispersionPass: 'CO₂ प्रसार ओवरले',
+      humidityFieldPass: 'आर्द्रता क्षेत्र ओवरले',
+      lightFieldPass: 'प्रकाश क्षेत्र ओवरले',
       wallOcclusionCulling: 'दीवार ऑक्लूज़न कलिंग',
     },
     framebuffer: 'फ़्रेमबफ़र',

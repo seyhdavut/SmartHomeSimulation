@@ -83,6 +83,22 @@ export const tr: TranslationBundle = {
     tabs: {
       appearance: 'Temalar ve Arka Planlar',
       language: 'Dil (12)',
+      rendering: 'Render Motoru',
+    },
+    rendering: {
+      sectionTitle: 'Render Motoru',
+      sectionDesc: '3D & Fizik ekranını süren yerel motoru seçin. Motor değiştirildiğinde Studio sunucusu yeniden başlar, böylece aynı anda yalnızca bir motor çalışır.',
+      threeJs: {
+        name: 'Three.js',
+        desc: "WebGL2 tabanlı render, her GPU'da çalışır.",
+      },
+      vulkan: {
+        name: 'Vulkan',
+        desc: 'Yerel Java Vulkan hattı, hostta geçilmiş bir yetenek testi gerektirir.',
+      },
+      vulkanUnavailable: 'Bu makinede Vulkan doğrulaması henüz kaydedilmedi.',
+      restarting: 'Studio yeniden başlatılıyor…',
+      restartError: 'Yeniden başlatma başarısız oldu. Sayfayı elle yenileyin.',
     },
     languageSectionTitle: 'Arayüz, Sohbet Botu Kuralları ve Yerelleştirme',
     languageSectionDesc:
@@ -327,6 +343,8 @@ export const tr: TranslationBundle = {
       thermalHeatmapPass: 'Termal Alan Isı Haritası',
       airflowVectorPass: 'Hava Akışı Hız Vektörleri',
       co2DispersionPass: 'CO₂ Dağılım Katmanı',
+      humidityFieldPass: 'Nem Alanı Katmanı',
+      lightFieldPass: 'Işık / Lüks Alanı Katmanı',
       wallOcclusionCulling: 'Duvar Tıkanma Elemesi',
     },
     framebuffer: 'Çerçeve Tamponu',

@@ -79,6 +79,22 @@ export const zh: TranslationBundle = {
     tabs: {
       appearance: '主题与背景',
       language: '语言 (12)',
+      rendering: '渲染引擎',
+    },
+    rendering: {
+      sectionTitle: '渲染引擎',
+      sectionDesc: '选择驱动 3D 与物理界面的原生引擎。切换引擎会重启 Studio 服务器，确保同一时间只运行一个引擎。',
+      threeJs: {
+        name: 'Three.js',
+        desc: 'WebGL2 渲染器，可在任意 GPU 上运行。',
+      },
+      vulkan: {
+        name: 'Vulkan',
+        desc: '原生 Java Vulkan 管线，需要通过主机能力测试。',
+      },
+      vulkanUnavailable: '此主机尚未记录 Vulkan 验证结果。',
+      restarting: '正在重启 Studio…',
+      restartError: '重启失败，请手动刷新页面。',
     },
     languageSectionTitle: '界面、聊天机器人规则与本地化',
     languageSectionDesc:
@@ -316,6 +332,8 @@ export const zh: TranslationBundle = {
       thermalHeatmapPass: '热场热力图',
       airflowVectorPass: '气流速度矢量',
       co2DispersionPass: 'CO₂ 扩散叠加层',
+      humidityFieldPass: '湿度场叠加层',
+      lightFieldPass: '光照场叠加层',
       wallOcclusionCulling: '墙体遮挡剔除',
     },
     framebuffer: '帧缓冲',
