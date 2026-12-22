@@ -29,15 +29,9 @@ test('legacy Java credentials work in Studio without creating a new account', as
       await assert.rejects(accounts.login({ email: 'OldAdmin', password: 'incorrect' }));
       const session = await accounts.login({ email: 'OldAdmin', password: 'legacy-password' });
       assert.equal(session.role, 'admin');
-      await accounts.changePassword(
-        {
-          id: session.id,
-          name: session.name,
-          email: session.email,
-          role: 'admin',
-        },
-        { current: 'legacy-password', password: 'updated-password' },
-      );
+      await accounts.changePassword(accounts.authenticate('Bearer ' + session.token), {
+        current: 'legacy-password', password: 'updated-password',
+      });
       const updated = await accounts.login({ email: 'OldAdmin', password: 'updated-password' });
       assert.equal(updated.id, session.id);
     } finally {
