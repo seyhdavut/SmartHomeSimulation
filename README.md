@@ -20,6 +20,8 @@ We built the legacy version first; the other projects evolved from it.
 3. **smarthome-desktop:** A desktop interface on top of the new engine.
 4. **smarthome-studio:** A web interface on top of the same engine.
 
+This is a fall 2026 term project. We settled on the topic in October and started development around the beginning of November.
+
 ## Requirements
 
 - JDK 21 or newer
@@ -61,8 +63,8 @@ If PowerShell blocks scripts, prefix the command with `powershell -ExecutionPoli
 | Member | Main area |
 | --- | --- |
 | [alialperenocakdan](https://github.com/alialperenocakdan) | Interface |
-| [seyhdavut](https://github.com/seyhdavut) | Engine |
-| [ugur-baki](https://github.com/ugur-baki) | Engine |
+| [seyhdavut](https://github.com/seyhdavut) | Simulation core, physics, plugin SDK, web server, desktop sign-in |
+| [ugur-baki](https://github.com/ugur-baki) | Database, rule engine, tests, assistant, experiment data model |
 | [BirMuhendis](https://github.com/BirMuhendis) | Rendering |
 
 See the README in each project folder for details.
