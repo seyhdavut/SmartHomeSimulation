@@ -23,6 +23,9 @@ export function sceneFromDefinition(input: ExperimentDefinition): Scene {
   };
 }
 
+// Arayuzde gosterilen degerler icin; motorun hesaplari ve kayitli veriler degismez.
+const round = (value: number, digits = 2) => Number(value.toFixed(digits));
+
 export function applyFrame(scene: Scene, frame: EngineFrame): Scene {
   const rooms = new Map(frame.rooms.map(room => [room.id, room]));
   const devices = new Map(frame.devices.map(device => [device.id, device]));
@@ -32,13 +35,13 @@ export function applyFrame(scene: Scene, frame: EngineFrame): Scene {
     rooms: scene.rooms.map(room => {
       const sample = rooms.get(room.id);
       return sample ? { ...room, currentTempC: sample.temperatureC, humidityPct: sample.humidityPct,
-        co2Ppm: sample.co2Ppm, airflowAch: sample.airflowAch, field: fields.get(room.id) } : room;
+        co2Ppm: round(sample.co2Ppm, 0), airflowAch: sample.airflowAch, field: fields.get(room.id) } : room;
     }),
     devices: scene.devices.map(device => {
       const sample = devices.get(device.id);
       return sample ? { ...device, x: sample.x, y: sample.y, enabled: sample.on, online: sample.online,
         powerWatts: sample.powerWatts, setpoint: sample.setpoint, measurement: sample.measurement,
-        readingValue: sample.measurement?.value ?? 0, readingUnit: sample.measurement?.unit ?? device.readingUnit,
+        readingValue: round(sample.measurement?.value ?? 0), readingUnit: sample.measurement?.unit ?? device.readingUnit,
         audioCommand: sample.command } : device;
     }),
   };
@@ -54,8 +57,8 @@ export function telemetry(scene: Scene, frame: EngineFrame): TelemetryPoint {
     targetTempC: scene.rooms.reduce((sum, room) => sum + room.targetTempC, 0) / count,
     outdoorTempC: frame.outdoorC,
     totalPowerKw: frame.totalPowerWatts / 1000,
-    avgCo2Ppm: frame.rooms.reduce((sum, room) => sum + room.co2Ppm, 0) / count,
-    airflowCfm: frame.rooms.reduce((sum, room) => sum + room.airflowAch * (volumes.get(room.id) ?? 0) / 60 * 35.3147, 0),
+    avgCo2Ppm: round(frame.rooms.reduce((sum, room) => sum + room.co2Ppm, 0) / count, 0),
+    airflowCfm: round(frame.rooms.reduce((sum, room) => sum + room.airflowAch * (volumes.get(room.id) ?? 0) / 60 * 35.3147, 0), 1),
   };
 }
 
@@ -66,7 +69,7 @@ export function traces(frames: EngineFrame[]): ExecutionTraceEntry[] {
     simTimeLabel: event.second + ' s',
     pluginClass: event.category,
     roomName: '',
-    action: event.message,
+    action: event.message.replace(/-?\d+\.\d{3,}/g, number => String(round(Number(number)))),
     execTimeUs: 0,
     severity: event.category === 'ERROR' ? 'fault' : 'info',
   }))).reverse();
