@@ -13,7 +13,10 @@ final class SensorSampler {
     private final StudioWorld world;
     private final int seed;
 
-    SensorSampler(StudioWorld world, int seed) {
+    private final Signals signals;
+
+    SensorSampler(StudioWorld world, int seed, Signals signals) {
+        this.signals = signals;
         this.world = world;
         this.seed = seed;
     }
@@ -65,6 +68,7 @@ final class SensorSampler {
             case "airflow_probe" -> smarthome.physics.Airflow.sample(room, snapshot.devices(),
                     spec.x() - world.room(room.id()).x(), spec.y() - world.room(room.id()).y()).speed();
             case "lux_sensor" -> room.lux();
+            case "sound_meter" -> signals.noiseDb(spec.x(), spec.y());
             default -> StudioWorld.airChanges(room, snapshot.devices(), boundary);
         };
     }
@@ -78,6 +82,7 @@ final class SensorSampler {
             case "power_meter" -> "W";
             case "airflow_probe" -> "m/s";
             case "lux_sensor" -> "lx";
+            case "sound_meter" -> "dB";
             default -> "ACH";
         };
     }
