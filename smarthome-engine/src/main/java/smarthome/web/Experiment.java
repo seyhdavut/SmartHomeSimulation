@@ -14,19 +14,31 @@ final class Experiment {
 
     record RoomSpec(String id, String name, double x, double y, double width, double height, double ceilingHeight,
                     double insulationRValue, double targetTempC, double currentTempC, double humidityPct,
-                    double co2Ppm, int occupantCount) {}
+                    double co2Ppm, int occupantCount, String soundInsulation) {}
 
     record DeviceSpec(String id, String name, String type, String category, String roomId, double x, double y,
                       boolean enabled, boolean online, boolean failed, double maxPowerWatts, Double setpoint,
                       double samplingRateHz, double noiseSigma, double measurementDelaySec, String faultInjected,
-                      ModelSpec model) {}
+                      ModelSpec model, String mode, Double fan, Boolean manual, String audio, List<String> rooms,
+                      String algorithm, Double volume, String track,
+                      String source) {
+        boolean isManual() {
+            return manual != null && manual;
+        }
+
+        /** An unset mode lets the engine pick heating or cooling from the room temperature. */
+        boolean isAutoMode() {
+            return mode == null || mode.equals("auto");
+        }
+    }
 
     record ModelSpec(String id, String version, Model.Kind kind, double watts, double thermalCapacityWatts,
                      VacuumSpec vacuum) {}
 
     record VacuumSpec(double cellMeters, double speedMetersPerSec, double batteryWh, double returnAtPct) {}
 
-    record Portal(String type, String roomId, String targetRoomId, double widthMeters, double openFraction) {}
+    record Portal(String type, String roomId, String targetRoomId, String wall, double offsetMeters,
+                  double widthMeters, double openFraction) {}
 
     record Environment(double outdoorTempC, double outdoorHumidityPct, double solarIrradianceWm2,
                        double ambientCo2Ppm, double windSpeedMs) {}
@@ -61,15 +73,17 @@ final class Experiment {
                       Map<String, String> audioCommands) {}
 
     record RoomSample(String id, double temperatureC, double humidityPct, double co2Ppm, double lux,
-                      double airflowAch, double energyWh, double powerWatts) {}
+                      double airflowAch, double energyWh, double powerWatts, double noiseDb) {}
 
     record DeviceSample(String id, boolean on, boolean online, boolean failed, double x, double y, double setpoint,
-                        double powerWatts, double energyWh, Measurement measurement, String command) {}
+                        double powerWatts, double energyWh, Measurement measurement, String command,
+                        String mode, double fan, double soundDb, double rssiDbm) {}
 
     record VacuumReport(String deviceId, double coveragePct, double areaM2, long cleaningSeconds,
                         double energyWh, int collisions, int dockReturns, double batteryPct, String status) {}
 
-    record FieldSample(double tempC, double humidityPct, double lux, double vx, double vz) {}
+    record FieldSample(double tempC, double humidityPct, double lux, double vx, double vz,
+                       double noiseDb, double rssiDbm) {}
 
     record RoomField(String roomId, int cols, int rows, double cellMeters, List<FieldSample> cells) {}
 
