@@ -744,4 +744,18 @@ export const DEVICE_CATALOG_META: Record<
   [DeviceType.MUSIC_SYSTEM]: {
     label: 'Music System', category: DeviceCategory.ACTUATOR, defaultPowerW: 36, unit: 'W', shortCode: 'MS',
   },
+  [DeviceType.WIFI_ROUTER]: {
+    label: 'Wi-Fi Router',
+    category: DeviceCategory.ACTUATOR,
+    defaultPowerW: 12,
+    unit: '%',
+    shortCode: 'WF',
+  },
+  [DeviceType.SOUND_METER]: {
+    label: 'Sound Level Meter',
+    category: DeviceCategory.SENSOR,
+    defaultPowerW: 1,
+    unit: 'dB',
+    shortCode: 'DB',
+  },
 };

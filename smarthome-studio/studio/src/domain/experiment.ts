@@ -17,6 +17,7 @@ const RoomSchema = z.object({
   insulationRValue: number.min(.05).max(30), targetTempC: setpoint, currentTempC: temperature,
   humidityPct: percentage, co2Ppm: number.min(0).max(20_000), occupantCount: number.int().min(0).max(50),
   airflowAch: number.default(0), thermalFluxWatts: number.default(0),
+  soundInsulation: z.enum(['low', 'normal', 'high', 'studio']).optional(),
 });
 
 const vacuumSchema = z.object({
@@ -26,7 +27,7 @@ const vacuumSchema = z.object({
 
 export const ProductSchema = z.object({
   id: identifier, version: identifier,
-  kind: z.enum(['AC', 'BULB', 'FAN', 'HEATER', 'WINDOW', 'EXHAUST', 'VACUUM', 'SMART_SPEAKER', 'MUSIC_SYSTEM']),
+  kind: z.enum(['AC', 'BULB', 'FAN', 'HEATER', 'WINDOW', 'EXHAUST', 'VACUUM', 'SMART_SPEAKER', 'MUSIC_SYSTEM', 'WIFI_ROUTER', 'SOUND_METER']),
   watts, thermalCapacityWatts: watts.default(0), vacuum: vacuumSchema.optional(),
 }).refine(model => model.kind === 'VACUUM' || model.vacuum === undefined, 'Vacuum parameters require a vacuum');
 export type ProductModel = z.infer<typeof ProductSchema>;
@@ -39,6 +40,11 @@ const DeviceSchema = z.object({
   measurementDelaySec: number.min(0).max(60).default(0), readingValue: number.default(0), readingUnit: z.string().max(16),
   faultInjected: z.enum(['none', 'sensor_drift', 'stuck_valve', 'packet_loss']),
   boundPluginId: identifier.optional(), model: ProductSchema.optional(),
+  mode: z.enum(['auto', 'cool', 'heat', 'fan']).optional(), fan: number.min(0).max(1).optional(),
+  manual: z.boolean().optional(), audio: z.enum(['play', 'pause']).optional(),
+  rooms: z.array(identifier).max(24).optional(),
+  algorithm: z.enum(['heuristic', 'hysteresis', 'proportional', 'row-sweep', 'nearest-cell']).optional(),
+  volume: number.min(0).max(1).optional(), track: z.string().max(80).optional(), source: z.string().max(80).optional(),
 });
 const PortalSchema = z.object({
   id: identifier, type: z.enum(PortalType), roomId: identifier, targetRoomId: identifier.optional(),
@@ -60,7 +66,7 @@ export const ProfileSchema = z.object({
 const compareSchema = z.enum(['gt', 'gte', 'lt', 'lte', 'eq']);
 export type Expression =
   | { op: 'and' | 'or'; items: Expression[] }
-  | { op: 'test'; source: 'room'; id: string; metric: 'temperature' | 'humidity' | 'co2' | 'lux' | 'energyWh'; compare: z.infer<typeof compareSchema>; value: number }
+  | { op: 'test'; source: 'room'; id: string; metric: 'temperature' | 'humidity' | 'co2' | 'lux' | 'energyWh' | 'noise'; compare: z.infer<typeof compareSchema>; value: number }
   | { op: 'test'; source: 'sensor'; id: string; metric: 'value'; compare: z.infer<typeof compareSchema>; value: number }
   | { op: 'test'; source: 'device'; id: string; metric: 'on' | 'online' | 'failed'; state: boolean };
 
@@ -68,7 +74,7 @@ const expression: z.ZodType<Expression> = z.lazy(() => z.union([
   z.object({ op: z.enum(['and', 'or']), items: z.array(expression).min(1).max(12) }),
   z.object({
     op: z.literal('test'), source: z.literal('room'), id: identifier,
-    metric: z.enum(['temperature', 'humidity', 'co2', 'lux', 'energyWh']), compare: compareSchema, value: number,
+    metric: z.enum(['temperature', 'humidity', 'co2', 'lux', 'energyWh', 'noise']), compare: compareSchema, value: number,
   }),
   z.object({
     op: z.literal('test'), source: z.literal('sensor'), id: identifier,
@@ -157,6 +163,8 @@ export interface RoomSample {
   airflowAch: number;
   energyWh: number;
   powerWatts: number;
+  /** Sound level at the middle of the room. */
+  noiseDb?: number;
 }
 
 export interface DeviceSample {
@@ -171,6 +179,12 @@ export interface DeviceSample {
   energyWh: number;
   measurement?: Measurement;
   command?: 'play' | 'pause';
+  mode?: 'cool' | 'heat' | 'fan';
+  fan?: number;
+  /** Level the device itself emits, one metre away; 0 when off. */
+  soundDb?: number;
+  /** Wi-Fi signal at the device; -100 without a working router. */
+  rssiDbm?: number;
 }
 
 export interface VacuumReport {
@@ -197,6 +211,8 @@ export interface FieldSample {
   lux: number;
   vx: number;
   vz: number;
+  noiseDb?: number;
+  rssiDbm?: number;
 }
 
 export interface RoomField {
