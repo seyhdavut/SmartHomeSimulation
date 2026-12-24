@@ -30,6 +30,8 @@ export enum DeviceType {
   ROBOT_VACUUM = 'robot_vacuum',
   SMART_SPEAKER = 'smart_speaker',
   MUSIC_SYSTEM = 'music_system',
+  WIFI_ROUTER = 'wifi_router',
+  SOUND_METER = 'sound_meter',
 }
 
 export enum PortalType {
@@ -49,6 +51,8 @@ export interface Room {
   height: number; // meters
   ceilingHeight: number; // meters
   insulationRValue: number; // m²·K/W
+  /** How much the room's walls muffle sound; unset means normal. */
+  soundInsulation?: 'low' | 'normal' | 'high' | 'studio';
   targetTempC: number;
   currentTempC: number;
   humidityPct: number;
@@ -58,6 +62,8 @@ export interface Room {
   thermalFluxWatts: number;
   /** Per-cell temperature/humidity/lux/airflow grid computed by the Java engine; absent until the first frame arrives. */
   field?: RoomField;
+  /** Latest engine sample of the sound level in the middle of the room. */
+  noiseDb?: number;
 }
 
 export interface WallPortal {
@@ -86,6 +92,31 @@ export interface VirtualDevice {
   measurement?: Measurement;
   model?: ProductModel;
   audioCommand?: 'play' | 'pause';
+  /** Requested climate mode; unset behaves as 'auto'. */
+  mode?: 'auto' | 'cool' | 'heat' | 'fan';
+  /** Fan speed 0..1 requested by the user. */
+  fan?: number;
+  /** When true the built-in controller leaves this device alone. */
+  manual?: boolean;
+  /** Extra rooms a robot vacuum may drive into through open doors, in cleaning order. */
+  rooms?: string[];
+  /** This device's own algorithm; unset follows the simulation-wide choice in the pipeline. */
+  algorithm?: 'heuristic' | 'hysteresis' | 'proportional' | 'row-sweep' | 'nearest-cell';
+  /** Playback volume 0–1 and chosen track for smart speakers and music systems. */
+  volume?: number;
+  track?: string;
+  /** Music system a speaker follows; unset means the first one, 'none' means it plays on its own. */
+  source?: string;
+  /** Latest engine sample: own sound level and Wi-Fi strength where it stands. */
+  soundDb?: number;
+  rssiDbm?: number;
+  /** Manual play/pause for smart speakers and music systems. */
+  audio?: 'play' | 'pause';
+  /** Latest engine position of a moving device (robot vacuum). x/y above stay the dock. */
+  live?: { x: number; y: number };
+  /** Mode and fan speed the engine is actually running. */
+  activeMode?: 'cool' | 'heat' | 'fan';
+  activeFan?: number;
   powerWatts: number;
   maxPowerWatts: number;
   setpoint?: number;
