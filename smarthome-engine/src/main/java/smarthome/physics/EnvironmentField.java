@@ -24,6 +24,10 @@ public final class EnvironmentField {
     private EnvironmentField() {}
 
     public static Grid sample(Room room, List<Device> devices, double ambientLux) {
+        return sample(room, devices, ambientLux, room.temperature());
+    }
+
+    public static Grid sample(Room room, List<Device> devices, double ambientLux, double outdoorC) {
         int cols = clampCells(room.width());
         int rows = clampCells(room.depth());
         double cellWidth = room.width() / cols;
@@ -34,11 +38,25 @@ public final class EnvironmentField {
                 double x = (col + .5) * cellWidth;
                 double z = (row + .5) * cellDepth;
                 Airflow.Sample jet = Airflow.sample(room, devices, x, z);
-                cells.add(new Cell(jet.temperature(), room.humidity(), lux(room, devices, x, z, ambientLux),
+                cells.add(new Cell(jet.temperature() + local(room, devices, x, z, outdoorC), room.humidity(), lux(room, devices, x, z, ambientLux),
                         jet.vx(), jet.vz()));
             }
         }
         return new Grid(room.id(), cols, rows, Math.max(cellWidth, cellDepth), cells);
+    }
+
+    /** Warm patch around a running heater, outdoor-tinted patch in front of an open window. */
+    private static double local(Room room, List<Device> devices, double x, double z, double outdoorC) {
+        double offset = 0;
+        for (Device device : devices) {
+            if (!device.room().equals(room.id()) || !device.on() || device.failed()) continue;
+            double dx = x - device.x(), dz = z - device.z(), squared = dx * dx + dz * dz;
+            if (device.kind() == Kind.HEATER && room.temperature() < device.target() + 1) {
+                offset += 5 * Math.exp(-squared / 1.6);
+            }
+            if (device.kind() == Kind.WINDOW) offset += .4 * (outdoorC - room.temperature()) * Math.exp(-squared / 2);
+        }
+        return offset;
     }
 
     private static double lux(Room room, List<Device> devices, double x, double z, double ambientLux) {
