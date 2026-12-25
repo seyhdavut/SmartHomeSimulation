@@ -147,7 +147,7 @@ public final class Simulation {
   public synchronized void position(String id, double x, double z) {
     Device device = Objects.requireNonNull(devices.get(id));
     Room room = rooms.get(device.room());
-    if (!Model.finite(x, z) || x < 0 || x > room.width() || z < 0 || z > room.depth())
+    if (!Model.finite(x, z) || device.kind() != Kind.VACUUM && (x < 0 || x > room.width() || z < 0 || z > room.depth()))
       throw new IllegalArgumentException("Invalid position");
     devices.put(id, device.position(x, device.y(), z));
   }
