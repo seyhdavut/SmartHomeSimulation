@@ -61,8 +61,9 @@ public final class Thermal {
             if (device.on() && device.kind() == smarthome.core.Model.Kind.AC) {
                 double output = device.capacity() * (.2 + .8 * device.fan());
                 heat += switch (device.mode()) {
-                    case COOL -> -output;
-                    case HEAT -> output;
+                    // The built-in thermostat stops the compressor 1 °C past the setpoint.
+                    case COOL -> room.temperature() > device.target() - 1 ? -output : 0;
+                    case HEAT -> room.temperature() < device.target() + 1 ? output : 0;
                     case FAN -> power;
                 };
             } else {
