@@ -15,7 +15,8 @@ import java.util.ServiceConfigurationError;
 
 /** JSON Lines transport. This process has no network listener. */
 public final class StudioWorker {
-    private record Job(String id, String operation, Definition definition, Checkpoint checkpoint, int seconds, int interval) {}
+    private record Job(String id, String operation, Definition definition, Definition previous,
+                       Checkpoint checkpoint, int seconds, int interval) {}
 
     private final Gson gson = new GsonBuilder().disableHtmlEscaping().create();
     private final Path artifacts;
@@ -48,6 +49,13 @@ public final class StudioWorker {
                     try (var algorithms = new EngineAlgorithms(artifacts)) {
                         var runner = new ExperimentRunner(job.definition(), job.checkpoint(), algorithms);
                         response.add("result", gson.toJsonTree(runner.advance(job.seconds(), job.interval())));
+                    }
+                }
+                case "patch" -> {
+                    try (var algorithms = new EngineAlgorithms(artifacts)) {
+                        var patched = ExperimentRunner.patch(job.previous(), job.definition(), job.checkpoint());
+                        var runner = new ExperimentRunner(job.definition(), patched, algorithms);
+                        response.add("result", gson.toJsonTree(runner.advance(0, 1)));
                     }
                 }
                 default -> throw new IllegalArgumentException("Unsupported worker operation");
