@@ -17,6 +17,7 @@ import smarthome.sdk.VacuumRoute.Cell;
 import smarthome.sdk.VacuumRoute.Grid;
 
 final class VacuumMotion {
+    private static final Set<String> FLOOR_OBJECTS = Set.of("radiant_heater", "smart_speaker", "music_system");
     private final VacuumSpec model;
     private final int columns;
     private final int rows;
@@ -24,6 +25,12 @@ final class VacuumMotion {
     private final Set<Cell> blocked;
     private final Map<Cell, Cell> pathsToDock;
     private final List<Cell> reachable;
+    /** Rooms the vacuum may enter, home first; they are cleaned in this order. */
+    private final List<RoomSpec> allowed = new ArrayList<>();
+    private final List<Portal> doors;
+    private final RoomSpec home;
+    private final double originX;
+    private final double originZ;
     private final Set<Cell> cleaned = new LinkedHashSet<>();
     private Cell cell;
     private double moveBudget;
@@ -34,13 +41,27 @@ final class VacuumMotion {
     private int dockReturns;
     private String status;
 
-    VacuumMotion(RoomSpec room, DeviceSpec device, VacuumSpec model, List<Obstacle> obstacles, VacuumState previous) {
+    VacuumMotion(StudioWorld world, Definition definition, DeviceSpec device, VacuumSpec model, VacuumState previous) {
         this.model = model;
-        columns = Math.max(1, (int) Math.floor(room.width() / model.cellMeters()));
-        rows = Math.max(1, (int) Math.floor(room.height() / model.cellMeters()));
-        dock = new Cell(Math.clamp((int) ((device.x() - room.x()) / model.cellMeters()), 0, columns - 1),
-                Math.clamp((int) ((device.y() - room.y()) / model.cellMeters()), 0, rows - 1));
-        blocked = blockedCells(room, obstacles);
+        home = world.room(device.roomId());
+        allowed.add(home);
+        if (device.rooms() != null) {
+            for (String id : device.rooms()) {
+                RoomSpec room = world.room(id);
+                if (room != null && !allowed.contains(room)) allowed.add(room);
+            }
+        }
+        doors = definition.portals().stream().filter(portal -> portal.type().equals("door")
+                && portal.targetRoomId() != null && portal.openFraction() > 0).toList();
+        originX = allowed.stream().mapToDouble(RoomSpec::x).min().orElseThrow();
+        originZ = allowed.stream().mapToDouble(RoomSpec::y).min().orElseThrow();
+        double maxX = allowed.stream().mapToDouble(room -> room.x() + room.width()).max().orElseThrow();
+        double maxZ = allowed.stream().mapToDouble(room -> room.y() + room.height()).max().orElseThrow();
+        columns = Math.max(1, (int) Math.floor((maxX - originX) / model.cellMeters()));
+        rows = Math.max(1, (int) Math.floor((maxZ - originZ) / model.cellMeters()));
+        dock = new Cell(Math.clamp((int) ((device.x() - originX) / model.cellMeters()), 0, columns - 1),
+                Math.clamp((int) ((device.y() - originZ) / model.cellMeters()), 0, rows - 1));
+        blocked = blockedCells(definition, device);
         if (blocked.contains(dock)) throw new IllegalArgumentException("Vacuum dock is inside an obstacle: " + device.id());
         pathsToDock = pathsFrom(dock);
         reachable = pathsToDock.keySet().stream().sorted(Comparator.comparingInt(Cell::z).thenComparingInt(Cell::x)).toList();
@@ -87,7 +108,8 @@ final class VacuumMotion {
         while (moveBudget >= model.cellMeters() && (status.equals("cleaning") || status.equals("returning"))) {
             moveBudget -= model.cellMeters();
             if (status.equals("cleaning")) {
-                Cell target = route.target(new Grid(columns, rows, cell, dock, blocked, cleaned, reachable, parameters));
+                Cell target = route.target(new Grid(columns, rows, cell, dock, blocked, cleaned, currentRoomCells(),
+                        parameters));
                 if (target == null || cleaned.size() == reachable.size()) {
                     if (cell.equals(dock)) status = "complete";
                     else returnToDock();
@@ -108,8 +130,9 @@ final class VacuumMotion {
         }
     }
 
-    double x() { return (cell.x() + .5) * model.cellMeters(); }
-    double z() { return (cell.z() + .5) * model.cellMeters(); }
+    /** Position relative to the home room, which may lie outside it while visiting another room. */
+    double x() { return originX + (cell.x() + .5) * model.cellMeters() - home.x(); }
+    double z() { return originZ + (cell.z() + .5) * model.cellMeters() - home.y(); }
     String status() { return status; }
 
     double electricalWatts(Model.Device device) {
@@ -142,22 +165,70 @@ final class VacuumMotion {
         collisions = previous.collisions();
         dockReturns = previous.dockReturns();
         status = previous.status();
+        // A door closed or an object added since the checkpoint may have cut the old position off.
+        if (!pathsToDock.containsKey(cell)) cell = dock;
+        cleaned.retainAll(pathsToDock.keySet());
     }
 
-    private Set<Cell> blockedCells(RoomSpec room, List<Obstacle> obstacles) {
+    /** The first allowed room that still has dirty cells, so rooms are finished one after another. */
+    private List<Cell> currentRoomCells() {
+        for (RoomSpec room : allowed) {
+            var cells = reachable.stream().filter(candidate -> roomAt(candidate) == room).toList();
+            if (!cleaned.containsAll(cells)) return cells;
+        }
+        return reachable;
+    }
+
+    private RoomSpec roomAt(Cell candidate) {
+        double x = originX + (candidate.x() + .5) * model.cellMeters();
+        double z = originZ + (candidate.z() + .5) * model.cellMeters();
+        for (RoomSpec room : allowed) {
+            if (x >= room.x() && x < room.x() + room.width() && z >= room.y() && z < room.y() + room.height()) return room;
+        }
+        return null;
+    }
+
+    /** Walls separate rooms; the only way across is through an open door. */
+    private boolean passable(Cell from, Cell to) {
+        RoomSpec a = roomAt(from);
+        RoomSpec b = roomAt(to);
+        if (a == b) return true;
+        boolean sideways = from.z() == to.z();
+        double along = sideways ? originZ + (from.z() + .5) * model.cellMeters()
+                : originX + (from.x() + .5) * model.cellMeters();
+        for (Portal door : doors) {
+            boolean joins = door.roomId().equals(a.id()) && door.targetRoomId().equals(b.id())
+                    || door.roomId().equals(b.id()) && door.targetRoomId().equals(a.id());
+            if (!joins || sideways != (door.wall().equals("east") || door.wall().equals("west"))) continue;
+            RoomSpec owner = door.roomId().equals(a.id()) ? a : b;
+            double start = (sideways ? owner.y() : owner.x()) + door.offsetMeters();
+            if (along >= start && along <= start + door.widthMeters()) return true;
+        }
+        return false;
+    }
+
+    /** Cells outside the allowed rooms, drawn obstacles, and objects standing on the floor. */
+    private Set<Cell> blockedCells(Definition definition, DeviceSpec vacuum) {
         var blockedCells = new LinkedHashSet<Cell>();
-        var inRoom = obstacles.stream().filter(obstacle -> obstacle.roomId().equals(room.id())).toList();
+        var objects = definition.devices().stream().filter(device -> FLOOR_OBJECTS.contains(device.type())).toList();
         for (int z = 0; z < rows; z++) {
             for (int x = 0; x < columns; x++) {
-                double centerX = (x + .5) * model.cellMeters();
-                double centerZ = (z + .5) * model.cellMeters();
-                for (Obstacle obstacle : inRoom) {
-                    if (centerX >= obstacle.x() && centerX < obstacle.x() + obstacle.width()
-                            && centerZ >= obstacle.z() && centerZ < obstacle.z() + obstacle.depth()) {
-                        blockedCells.add(new Cell(x, z));
-                        break;
-                    }
+                var candidate = new Cell(x, z);
+                RoomSpec room = roomAt(candidate);
+                if (room == null) {
+                    blockedCells.add(candidate);
+                    continue;
                 }
+                double worldX = originX + (x + .5) * model.cellMeters();
+                double worldZ = originZ + (z + .5) * model.cellMeters();
+                double localX = worldX - room.x();
+                double localZ = worldZ - room.y();
+                boolean obstacle = definition.pipeline().obstacles().stream().anyMatch(item -> item.roomId().equals(room.id())
+                        && localX >= item.x() && localX < item.x() + item.width()
+                        && localZ >= item.z() && localZ < item.z() + item.depth());
+                boolean object = !candidate.equals(dock)
+                        && objects.stream().anyMatch(item -> Math.hypot(item.x() - worldX, item.y() - worldZ) < .3);
+                if (obstacle || object) blockedCells.add(candidate);
             }
         }
         return Set.copyOf(blockedCells);
@@ -190,7 +261,8 @@ final class VacuumMotion {
         while (!queue.isEmpty()) {
             Cell current = queue.remove();
             for (Cell next : neighbors(current)) {
-                if (blocked.contains(next) || previous.putIfAbsent(next, current) != null) continue;
+                if (blocked.contains(next) || !passable(current, next)
+                        || previous.putIfAbsent(next, current) != null) continue;
                 queue.add(next);
             }
         }
