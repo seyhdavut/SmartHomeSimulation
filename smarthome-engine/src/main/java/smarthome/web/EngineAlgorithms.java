@@ -31,7 +31,7 @@ final class EngineAlgorithms implements AutoCloseable {
         if (selection.artifact() != null) return load(selection.artifact(), AutomationAlgorithm.class);
         return switch (selection.id()) {
             case "manual" -> null;
-            case "hysteresis", "proportional" -> thermalController(selection);
+            case "hysteresis", "proportional", "heuristic" -> thermalController(selection);
             default -> throw new IllegalArgumentException("Unknown controller " + selection.id());
         };
     }
@@ -45,6 +45,15 @@ final class EngineAlgorithms implements AutoCloseable {
             case "nearest-cell" -> route("Nearest cell", grid -> grid.reachable().stream()
                     .filter(cell -> !grid.cleaned().contains(cell))
                     .min(Comparator.comparingInt(cell -> VacuumMotion.distance(grid.current(), cell))).orElse(null));
+            // Nearby cells first; among those, corners and edges before they are left stranded.
+            case "heuristic" -> route("Heuristic", grid -> {
+                var dirty = new java.util.HashSet<>(grid.reachable());
+                dirty.removeAll(grid.cleaned());
+                return dirty.stream().min(Comparator
+                        .<VacuumRoute.Cell>comparingInt(cell -> 4 * VacuumMotion.distance(grid.current(), cell)
+                                + (int) dirty.stream().filter(other -> VacuumMotion.distance(cell, other) == 1).count())
+                        .thenComparingInt(VacuumRoute.Cell::z).thenComparingInt(VacuumRoute.Cell::x)).orElse(null);
+            });
             default -> throw new IllegalArgumentException("Unknown route " + selection.id());
         };
     }
@@ -60,8 +69,9 @@ final class EngineAlgorithms implements AutoCloseable {
         boolean hysteresis = selection.id().equals("hysteresis");
         double deadband = Math.clamp(selection.parameters().getOrDefault("deadband", hysteresis ? .5 : .1), .05, 5);
         double gain = Math.clamp(selection.parameters().getOrDefault("gain", 1.0 / 3), .02, 2);
+        boolean heuristic = selection.id().equals("heuristic");
         return new AutomationAlgorithm() {
-            @Override public String name() { return hysteresis ? "Hysteresis" : "Proportional"; }
+            @Override public String name() { return heuristic ? "Heuristic" : hysteresis ? "Hysteresis" : "Proportional"; }
 
             @Override public void onStep(Model.Snapshot snapshot, CommandBuffer commands) {
                 for (Model.Device device : snapshot.devices()) {
@@ -69,8 +79,16 @@ final class EngineAlgorithms implements AutoCloseable {
                     if (device.kind() != Model.Kind.AC && device.kind() != Model.Kind.HEATER) continue;
                     double error = snapshot.room(device.room()).temperature() - device.target();
                     if (device.mode() == Model.Mode.HEAT) error = -error;
-                    boolean on = error > deadband || hysteresis && device.on() && error > -deadband;
-                    double fan = hysteresis ? device.fan() : Math.clamp(Math.abs(error) * gain, .15, 1);
+                    boolean on;
+                    double fan;
+                    if (heuristic) {
+                        // Rules of thumb: far from the target run flat out, near it ease off, at it just hold.
+                        on = error > .3 || device.on() && error > -.3;
+                        fan = error > 1.5 ? 1 : error > .3 ? .5 : .2;
+                    } else {
+                        on = error > deadband || hysteresis && device.on() && error > -deadband;
+                        fan = hysteresis ? device.fan() : Math.clamp(Math.abs(error) * gain, .15, 1);
+                    }
                     commands.control(device.id(), on, device.mode(), device.target(), fan);
                 }
             }

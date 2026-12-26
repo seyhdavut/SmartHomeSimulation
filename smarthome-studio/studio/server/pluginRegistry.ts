@@ -24,6 +24,8 @@ export const BUILTIN_ALGORITHMS: AlgorithmOption[] = [
   { kind: 'controller', id: 'manual', label: 'Manual', parameters: {} },
   { kind: 'controller', id: 'hysteresis', label: 'Java Hysteresis', parameters: { deadband: .5 }, paramSchema: [DEADBAND] },
   { kind: 'controller', id: 'proportional', label: 'Java Proportional', parameters: { deadband: .1, gain: 1 / 3 }, paramSchema: [DEADBAND, GAIN] },
+  { kind: 'controller', id: 'heuristic', label: 'Java Heuristic', parameters: {} },
+  { kind: 'route', id: 'heuristic', label: 'Java Heuristic', parameters: {} },
   { kind: 'route', id: 'row-sweep', label: 'Java Row Sweep', parameters: {} },
   { kind: 'route', id: 'nearest-cell', label: 'Java Nearest Cell', parameters: {} },
 ];

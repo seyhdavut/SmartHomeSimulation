@@ -108,7 +108,7 @@ final class StudioWorld {
         return rate;
     }
 
-    private Model.Device createDevice(DeviceSpec device) {
+    Model.Device createDevice(DeviceSpec device) {
         RoomSpec room = rooms.get(device.roomId());
         Kind kind = device.model() != null ? device.model().kind() : kind(device.type());
         double watts = device.model() != null ? device.model().watts() : device.maxPowerWatts();
@@ -116,9 +116,12 @@ final class StudioWorld {
         double target = device.setpoint() != null ? device.setpoint() : room.targetTempC();
         boolean failed = device.failed() || "stuck_valve".equals(device.faultInjected());
         double elevation = kind == Kind.AC ? room.ceilingHeight() - .45 : kind == Kind.VACUUM ? .12 : .45;
+        Mode mode = kind == Kind.HEATER ? Mode.HEAT
+                : device.isAutoMode() ? (room.currentTempC() < target ? Mode.HEAT : Mode.COOL)
+                : Mode.valueOf(device.mode().toUpperCase(java.util.Locale.ROOT));
+        double fan = device.fan() == null ? .75 : Math.clamp(device.fan(), 0, 1);
         return new Model.Device(device.id(), room.id(), kind, device.x() - room.x(), elevation, device.y() - room.y(),
-                device.enabled(), kind == Kind.HEATER ? Mode.HEAT : Mode.COOL, target, .75, watts, capacity,
-                failed, device.online());
+                device.enabled(), mode, target, fan, watts, capacity, failed, device.online());
     }
 
     private static Kind kind(String type) {
@@ -134,6 +137,8 @@ final class StudioWorld {
             case "robot_vacuum" -> Kind.VACUUM;
             case "smart_speaker" -> Kind.SMART_SPEAKER;
             case "music_system" -> Kind.MUSIC_SYSTEM;
+            case "wifi_router" -> Kind.WIFI_ROUTER;
+            case "sound_meter" -> Kind.SOUND_METER;
             default -> Kind.SENSOR;
         };
     }
