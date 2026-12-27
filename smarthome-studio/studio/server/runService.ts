@@ -28,29 +28,54 @@ export class RunService {
     return { run, definition, frames: initial.frames };
   }
 
-  async advance(operator: Operator, id: string, expected: number, ticks: number) {
+  async advance(operator: Operator, id: string, expected: number, ticks: number,
+                seconds = ticks * LIVE_INTERVAL) {
     const run = this.repository.get(id);
     if (run.ownerId !== operator.id && operator.role !== 'admin') throw new ApiError(403, 'Only the run owner can advance it.');
     if (run.engineVersion !== this.engine.version) throw new ApiError(409, 'Rebuild the recorded Java engine version before continuing this run.');
     if (run.currentSecond !== expected) throw new ApiError(409, 'Experiment advanced in another session. Reload its latest checkpoint.');
-    const seconds = ticks * LIVE_INTERVAL;
     if (expected + seconds > MAX_SECONDS) throw new ApiError(409, 'The experiment reached its 12-hour simulation limit.');
     const checkpoint = this.repository.checkpoint(id, expected);
-    const step = await this.engine.advance(run.definition, seconds, LIVE_INTERVAL, checkpoint);
+    const step = await this.engine.advance(run.definition, seconds, Math.min(seconds, LIVE_INTERVAL), checkpoint);
     return { run: this.repository.append(id, expected, step), frames: step.frames };
+  }
+
+  async patch(operator: Operator, id: string, expected: number, input: unknown) {
+    const run = this.repository.get(id);
+    if (run.ownerId !== operator.id && operator.role !== 'admin') throw new ApiError(403, 'Only the run owner can change it.');
+    if (run.engineVersion !== this.engine.version) throw new ApiError(409, 'Rebuild the recorded Java engine version before continuing this run.');
+    if (run.currentSecond !== expected) throw new ApiError(409, 'Experiment advanced in another session. Reload its latest checkpoint.');
+    const definition = this.plugins.freeze(parseDefinition(input));
+    const step = await this.engine.patch(run.definition, definition, this.repository.checkpoint(id, expected));
+    return { run: this.repository.amend(id, expected, run.definition, definition, step), frames: step.frames };
   }
 
   async reproduce(operator: Operator, id: string) {
     const source = this.repository.get(id);
     if (source.engineVersion !== this.engine.version) throw new ApiError(409, 'Rebuild the recorded Java engine version before rerunning.');
-    const initial = await this.engine.advance(source.definition, 0, 1);
-    const steps = [initial];
-    if (source.currentSecond > 0) {
-      const interval = Math.max(LIVE_INTERVAL, Math.ceil(source.currentSecond / 120));
-      steps.push(await this.engine.advance(source.definition, source.currentSecond, interval, initial.checkpoint));
+    const patches = this.repository.patches(id);
+    let definition = patches[0]?.previous ?? source.definition;
+    const first = await this.engine.advance(definition, 0, 1);
+    const steps = [first];
+    const interval = Math.max(LIVE_INTERVAL, Math.ceil(source.currentSecond / 120));
+    let second = 0;
+    const advanceTo = async (target: number) => {
+      if (target <= second) return;
+      steps.push(await this.engine.advance(definition, target - second, interval, steps.at(-1)!.checkpoint));
+      second = target;
+    };
+    // Replay every live edit at the simulated second it was made.
+    for (const patch of patches) {
+      await advanceTo(patch.second);
+      const patched = await this.engine.patch(definition, patch.definition, steps.at(-1)!.checkpoint);
+      definition = patch.definition;
+      const last = steps.at(-1)!;
+      steps[steps.length - 1] = { checkpoint: patched.checkpoint, frames: [...last.frames.slice(0, -1),
+        { ...patched.frames[0], events: last.frames.at(-1)!.events }] };
     }
-    const run = this.repository.create(operator.id, source.definition, this.engine.version, source.id, steps);
-    return { run, definition: source.definition, frames: steps.flatMap(step => step.frames) };
+    await advanceTo(source.currentSecond);
+    const run = this.repository.create(operator.id, definition, this.engine.version, source.id, steps);
+    return { run, definition, frames: steps.flatMap(step => step.frames) };
   }
 
   async compare(operator: Operator, input: unknown, scenarioId: string, ids: string[], kind: 'controller' | 'route') {
@@ -73,6 +98,13 @@ export class RunService {
     for (const algorithm of variants) {
       const definition = this.plugins.freeze({
         ...base, name: (base.name + ' / ' + algorithm.label).slice(0, 120),
+        // A comparison measures the listed algorithm, so per-device choices of that kind are dropped.
+        devices: base.devices.map(device => {
+          const own = device.algorithm;
+          const route = own === 'row-sweep' || own === 'nearest-cell' || (own === 'heuristic'
+            && (device.model?.kind === 'VACUUM' || device.type === 'robot_vacuum'));
+          return own && route === (kind === 'route') ? { ...device, algorithm: undefined } : device;
+        }),
         pipeline: { ...base.pipeline, [kind]: algorithm },
       });
       const first = await this.engine.advance(definition, 0, 1);

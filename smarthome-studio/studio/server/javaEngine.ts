@@ -30,6 +30,7 @@ export interface SimulationEngine {
   version: string;
   health(): Promise<string>;
   advance(definition: ExperimentDefinition, seconds: number, interval: number, checkpoint?: unknown): Promise<EngineStep>;
+  patch(previous: ExperimentDefinition, definition: ExperimentDefinition, checkpoint: unknown): Promise<EngineStep>;
 }
 
 export class JavaEngine implements SimulationEngine {
@@ -52,6 +53,12 @@ export class JavaEngine implements SimulationEngine {
 
   async advance(definition: ExperimentDefinition, seconds: number, interval: number, checkpoint?: unknown) {
     const response = await this.call({ operation: 'step', definition, seconds, interval, checkpoint });
+    if (!response.result?.frames.length) throw new ApiError(502, 'The Java worker returned an empty frame.');
+    return response.result;
+  }
+
+  async patch(previous: ExperimentDefinition, definition: ExperimentDefinition, checkpoint: unknown) {
+    const response = await this.call({ operation: 'patch', previous, definition, checkpoint });
     if (!response.result?.frames.length) throw new ApiError(502, 'The Java worker returned an empty frame.');
     return response.result;
   }
