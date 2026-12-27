@@ -29,26 +29,13 @@ async function main() {
   const db = openStudioDatabase(databasePath, process.env.STUDIO_LEGACY_DB || join(motor, 'smarthome.db'));
   const engine = new JavaEngine(motor, artifacts);
   let listener: Server | undefined;
-  function restartServer() {
-    const log = openSync(join(data, 'restart.log'), 'a');
-    const production = process.argv.includes('--production') || process.env.NODE_ENV === 'production';
-    const tsx = join(studio, 'node_modules', '.bin', 'tsx');
-    const args = ['server.ts', ...(production ? ['--production'] : []), ...(process.argv.includes('--open') ? ['--open'] : [])];
-    const child = spawn(process.execPath, [tsx, ...args], {
-      detached: true, stdio: ['ignore', log, log], cwd: studio, env: process.env,
-    });
-    child.unref();
-    engine.close();
-    listener?.close(() => { db.close(); process.exit(0); });
-    listener?.closeAllConnections();
-  }
+  const vulkanPreview = new VulkanPreview(motor);
   const routes = studioRoutes({
     db, engine, databasePath, plugins: new PluginRegistry(join(data, 'plugins')),
     vulkanReport: join(motor, 'build', 'web', 'vulkan-report.json'),
-    vulkanPreview: new VulkanPreview(motor),
+    vulkanPreview,
     musicDirectory: resolve(process.env.STUDIO_MUSIC_DIR || join(root, 'virtual musics')),
     renderModeFile: join(data, 'render-mode.json'),
-    restart: restartServer,
   });
 
   const app = express();
@@ -114,11 +101,13 @@ async function main() {
   listen();
   function stop() {
     engine.close();
+    vulkanPreview.close();
     listener?.close(() => { db.close(); process.exit(0); });
     listener?.closeAllConnections();
   }
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
+  process.once('exit', () => vulkanPreview.close());
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; });

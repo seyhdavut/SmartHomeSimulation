@@ -41,6 +41,12 @@ export function saveSession(session: UserSession | null) {
   } catch { /* storage disabled */ }
 }
 
+export function vulkanUnavailableMessage(tr: boolean) {
+  return tr
+    ? 'Vulkan bu bilgisayarda henüz doğrulanmadı. Proje kökünde “node scripts/build-java.mjs --test --vulkan” testini çalıştırın; o zamana kadar Three.js kullanılabilir.'
+    : 'Vulkan has not been verified on this computer yet. Run “node scripts/build-java.mjs --test --vulkan” in the project root; Three.js keeps working until then.';
+}
+
 export function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
@@ -106,7 +112,6 @@ export function signUpWithFetch(baseUrl: string, name: string, email: string, pa
 }
 
 export interface RunProgress { run: RunSummary; frames: EngineFrame[] }
-export interface Track { id: string; name: string }
 export interface StudioAccount { id: string; email: string; name: string; role: string }
 export interface VulkanStatus { device: string; errors: number; warnings: number; loaderWarnings: number; engineVersion: string }
 export type RenderMode = 'three_js' | 'vulkan';
@@ -122,22 +127,25 @@ export function studioApi(base: string, token: string) {
     addUser: (name: string, email: string, password: string, role: string) =>
       api.json<StudioAccount>('/users', { name, email, password, role }),
     algorithms: () => api.json<AlgorithmOption[]>('/algorithms'),
+    workspace: () => api.json<{ definition: unknown }>('/workspace'),
+    saveWorkspace: (definition: ExperimentDefinition) => api.json<{ saved: boolean }>('/workspace', definition),
     createRun: (definition: ExperimentDefinition) => api.json<RunHistory>('/runs', definition),
-    step: (run: RunSummary, ticks = 1) =>
-      api.json<RunProgress>(runPath(run.id) + '/step', { fromSecond: run.currentSecond, ticks }, 30_000),
+    step: (run: RunSummary, ticks = 1, seconds?: number) =>
+      api.json<RunProgress>(runPath(run.id) + '/step', { fromSecond: run.currentSecond, ticks, seconds }, 30_000),
+    patch: (run: RunSummary, definition: ExperimentDefinition) =>
+      api.json<RunProgress>(runPath(run.id) + '/patch', { fromSecond: run.currentSecond, definition }, 30_000),
     runs: () => api.json<RunSummary[]>('/runs'),
     history: (id: string, after?: number) =>
       api.json<RunHistory>(runPath(id) + (after === undefined ? '' : '?after=' + after)),
     reproduce: (id: string) => api.json<RunHistory>(runPath(id) + '/reproduce', {}, 110_000),
     compare: (definition: ExperimentDefinition, scenario: BenchmarkScenario, algorithms: string[], kind: 'controller' | 'route') =>
       api.json<BenchmarkResult[]>('/benchmarks/run', { definition, scenarioId: scenario.id, algorithms, kind }, 420_000),
-    tracks: () => api.json<Track[]>('/music'),
-    track: async (id: string) => (await api.request('/music/' + encodeURIComponent(id), undefined, 30_000)).blob(),
     vulkan: () => api.json<VulkanStatus | null>('/render/vulkan/status'),
     vulkanPreview: async (id: string, room: string) =>
       (await api.request(runPath(id) + '/vulkan-preview?room=' + encodeURIComponent(room), undefined, 25_000)).blob(),
-    renderMode: () => api.json<{ mode: RenderMode }>('/settings/render-mode'),
-    setRenderMode: (mode: RenderMode) => api.json<{ mode: RenderMode }>('/settings/render-mode', { mode }),
+    /** `mode` runs now; `selected` takes over after the application is restarted. */
+    renderMode: () => api.json<{ mode: RenderMode; selected: RenderMode }>('/settings/render-mode'),
+    setRenderMode: (mode: RenderMode) => api.json<{ mode: RenderMode; selected: RenderMode }>('/settings/render-mode', { mode }),
   };
 }
 
