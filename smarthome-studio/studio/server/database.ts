@@ -7,8 +7,8 @@ export function openStudioDatabase(file: string, legacyFile?: string): DatabaseS
   const db = new DatabaseSync(file);
   db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;');
   const version = Number(db.prepare('PRAGMA user_version').get()?.user_version);
-  if (version === 3) return db;
-  if (version !== 0 && version !== 1 && version !== 2) throw new Error('Unsupported Studio database version: ' + version);
+  if (version === 6) return db;
+  if (![0, 1, 2, 3, 4, 5].includes(version)) throw new Error('Unsupported Studio database version: ' + version);
 
   if (version === 0) transaction(db, () => db.exec([
     "CREATE TABLE accounts (id TEXT PRIMARY KEY, email TEXT NOT NULL COLLATE NOCASE UNIQUE, name TEXT NOT NULL,",
@@ -56,11 +56,39 @@ export function openStudioDatabase(file: string, legacyFile?: string): DatabaseS
     db.exec('PRAGMA user_version = 2;');
   });
   transaction(db, () => {
-    if (Number(db.prepare('PRAGMA user_version').get()?.user_version) === 3) return;
+    if (Number(db.prepare('PRAGMA user_version').get()?.user_version) >= 3) return;
     db.exec([
       'CREATE TABLE field_samples (run_id TEXT NOT NULL, second INTEGER NOT NULL, data TEXT NOT NULL CHECK(json_valid(data)),',
       'PRIMARY KEY(run_id,second), FOREIGN KEY(run_id,second) REFERENCES frames(run_id,second) ON DELETE CASCADE) STRICT;',
       'PRAGMA user_version = 3;',
+    ].join('\n'));
+  });
+  transaction(db, () => {
+    if (Number(db.prepare('PRAGMA user_version').get()?.user_version) >= 4) return;
+    db.exec([
+      'CREATE TABLE run_patches (id INTEGER PRIMARY KEY, run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,',
+      'second INTEGER NOT NULL, previous TEXT NOT NULL CHECK(json_valid(previous)),',
+      'definition TEXT NOT NULL CHECK(json_valid(definition))) STRICT;',
+      'ALTER TABLE device_samples ADD COLUMN mode TEXT;',
+      'ALTER TABLE device_samples ADD COLUMN fan REAL;',
+      'PRAGMA user_version = 4;',
+    ].join('\n'));
+  });
+  transaction(db, () => {
+    if (Number(db.prepare('PRAGMA user_version').get()?.user_version) >= 5) return;
+    db.exec([
+      'ALTER TABLE room_samples ADD COLUMN noise_db REAL;',
+      'ALTER TABLE device_samples ADD COLUMN sound_db REAL;',
+      'ALTER TABLE device_samples ADD COLUMN rssi_dbm REAL;',
+      'PRAGMA user_version = 5;',
+    ].join('\n'));
+  });
+  transaction(db, () => {
+    if (Number(db.prepare('PRAGMA user_version').get()?.user_version) >= 6) return;
+    db.exec([
+      'CREATE TABLE workspaces (account_id TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,',
+      'data TEXT NOT NULL CHECK(json_valid(data)), updated_at TEXT NOT NULL) STRICT;',
+      'PRAGMA user_version = 6;',
     ].join('\n'));
   });
   return db;
