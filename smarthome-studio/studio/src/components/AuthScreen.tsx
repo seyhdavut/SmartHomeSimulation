@@ -25,7 +25,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 }) => {
   const { prefs, t, themeSpec } = usePreferences();
   const [showSignup, setShowSignup] = useState(false);
-  const mode = setupRequired && showSignup ? 'signup' : 'signin';
+  const mode = showSignup ? 'signup' : 'signin';
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -146,16 +146,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         <div className="lg:col-span-6">
           <div className="studio-glass-panel border rounded-2xl p-6 sm:p-8 max-w-md w-full mx-auto shadow-xl">
             <h2 className="mb-5 text-base font-semibold">
-              {mode === 'signup'
-                ? (prefs.language === 'tr' ? 'İlk yönetici hesabını oluştur' : 'Create the first administrator')
-                : t.auth.signInTab}
+              {mode === 'signin' ? t.auth.signInTab
+                : !setupRequired ? t.auth.createAccountTab
+                : prefs.language === 'tr' ? 'İlk yönetici hesabını oluştur' : 'Create the first administrator'}
             </h2>
-            {setupRequired && (
-              <button type="button" className="mb-4 rounded border px-3 py-1.5 text-xs"
-                onClick={() => { setShowSignup(!showSignup); setFieldErrors({}); setServerError(null); }}>
-                {mode === 'signin' ? t.auth.createAccountTab : t.auth.signInTab}
-              </button>
-            )}
+            <button type="button" data-testid="auth-toggle-mode" className="mb-4 rounded border px-3 py-1.5 text-xs"
+              onClick={() => { setShowSignup(!showSignup); setFieldErrors({}); setServerError(null); }}>
+              {mode === 'signin' ? t.auth.createAccountTab : t.auth.signInTab}
+            </button>
 
             <form onSubmit={handleSubmit} noValidate className="space-y-4">
               {mode === 'signup' && (

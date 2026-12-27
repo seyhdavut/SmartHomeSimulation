@@ -47,14 +47,13 @@ export class Accounts {
     return !this.db.prepare('SELECT 1 FROM accounts LIMIT 1').get();
   }
 
-  async bootstrap(input: unknown): Promise<UserSession> {
-    if (!this.needsSetup()) throw new ApiError(403, 'Account setup is closed. Ask an administrator to add your account.');
+  /** Open sign-up: the first account administers the studio, later ones are engineers. */
+  async register(input: unknown): Promise<UserSession> {
     const credentials = parse(accountSchema, input);
     const salt = randomBytes(16);
     const hash = await derive(credentials.password, salt, 32) as Buffer;
     return transaction(this.db, () => {
-      if (!this.needsSetup()) throw new ApiError(403, 'Account setup is closed.');
-      return this.newSession(this.insert(credentials, 'admin', salt, hash));
+      return this.newSession(this.insert(credentials, this.needsSetup() ? 'admin' : 'engineer', salt, hash));
     });
   }
 
