@@ -1,0 +1,180 @@
+#version 450
+// Offscreen doll-house ray caster; one invocation per pixel. No ray-tracing extension needed.
+// Primitives are binned into screen tiles on the CPU, so each ray only tests what can cover its pixel.
+layout(local_size_x=8,local_size_y=8) in;
+layout(std430,set=0,binding=0) readonly buffer SceneData { float a[]; } scene;
+layout(std430,set=0,binding=1) writeonly buffer Pixels { uint rgba[]; } pixels;
+
+const int PRIM=20, TILE=24;
+const int SHADOW=1, TRANSLUCENT=2, HEAT_FLOOR=4;
+
+vec3 read3(int i){return vec3(scene.a[i],scene.a[i+1],scene.a[i+2]);}
+
+// Distance along the ray to primitive at offset j, or -1. Writes the world space normal.
+float hit(int j,vec3 o,vec3 d,out vec3 normal){
+ int shape=int(scene.a[j+3]);
+ vec3 center=read3(j),halfSize=read3(j+4),ax=read3(j+8),ay=read3(j+12),az=cross(ax,ay);
+ vec3 rel=o-center;
+ vec3 lo=vec3(dot(rel,ax),dot(rel,ay),dot(rel,az))/halfSize;
+ vec3 ld=vec3(dot(d,ax),dot(d,ay),dot(d,az))/halfSize;
+ ld=mix(ld,vec3(1e-7),lessThan(abs(ld),vec3(1e-7)));
+ vec3 n=vec3(0,1,0);
+ float t=-1.0;
+ if(shape==0){
+  vec3 t0=(-1.0-lo)/ld,t1=(1.0-lo)/ld,mn=min(t0,t1),mx=max(t0,t1);
+  float near=max(max(mn.x,mn.y),mn.z),far=min(min(mx.x,mx.y),mx.z);
+  if(far<near||near<0.0)return -1.0;
+  t=near;
+  n=near==mn.x?vec3(-sign(ld.x),0,0):near==mn.y?vec3(0,-sign(ld.y),0):vec3(0,0,-sign(ld.z));
+ } else if(shape==1){
+  float a=dot(ld,ld),b=dot(lo,ld),c=dot(lo,lo)-1.0,h=b*b-a*c;
+  if(h<0.0)return -1.0;
+  t=(-b-sqrt(h))/a;
+  if(t<0.0)return -1.0;
+  n=lo+ld*t;
+ } else if(shape==2){
+  float a=dot(ld.xz,ld.xz),b=dot(lo.xz,ld.xz),c=dot(lo.xz,lo.xz)-1.0,h=b*b-a*c;
+  if(h<0.0)return -1.0;
+  float side=(-b-sqrt(h))/a,exit=(-b+sqrt(h))/a;
+  float t0=(-1.0-lo.y)/ld.y,t1=(1.0-lo.y)/ld.y,capNear=min(t0,t1),capFar=max(t0,t1);
+  t=max(side,capNear);
+  if(t>min(exit,capFar)||t<0.0)return -1.0;
+  n=side>capNear?vec3(lo.x+ld.x*t,0,lo.z+ld.z*t):vec3(0,-sign(ld.y),0);
+ } else {
+  t=-lo.y/ld.y;
+  if(t<0.0)return -1.0;
+  float r=length(lo.xz+ld.xz*t);
+  if(r>1.0||r<scene.a[j+19])return -1.0;
+  n=vec3(0,-sign(ld.y),0);
+ }
+ n/=halfSize;
+ normal=normalize(ax*n.x+ay*n.y+az*n.z);
+ return t;
+}
+
+vec3 heat(float t){
+ float k=clamp((t-14.0)/18.0,0.0,1.0)*5.0;
+ vec3 c[6]=vec3[](vec3(.16,.28,.85),vec3(.1,.66,.95),vec3(.25,.82,.6),vec3(.96,.86,.28),vec3(.97,.5,.13),vec3(.85,.14,.12));
+ int i=min(int(k),4);
+ return mix(c[i],c[i+1],k-float(i));
+}
+
+float cellValue(int grid,int cols,int rows,ivec2 c){
+ c=clamp(c,ivec2(0),ivec2(cols-1,rows-1));
+ return scene.a[grid+c.y*cols+c.x];
+}
+
+// Floor colour: planks, temperature map and soft darkening along the walls.
+vec3 floorColor(vec3 base,int room,vec3 p,out float ao){
+ int r=int(scene.a[27])+room*8;
+ vec2 lo=vec2(scene.a[r],scene.a[r+1]),hi=vec2(scene.a[r+2],scene.a[r+3]);
+ vec3 color=base*(1.0-.045*mod(floor(p.z/.35),2.0));
+ if(fract(p.z/.35)<.025)color*=.9;
+ if(scene.a[23]>0.5){
+  int grid=int(scene.a[r+4]),cols=int(scene.a[r+5]),rows=int(scene.a[r+6]);
+  vec2 g=(p.xz-lo)/(hi-lo)*vec2(cols,rows)-.5;
+  ivec2 c=ivec2(floor(g));vec2 f=g-floor(g);
+  float t=mix(mix(cellValue(grid,cols,rows,c),cellValue(grid,cols,rows,c+ivec2(1,0)),f.x),
+              mix(cellValue(grid,cols,rows,c+ivec2(0,1)),cellValue(grid,cols,rows,c+ivec2(1,1)),f.x),f.y);
+  color=mix(color,heat(t),.55);
+  // Isotherms every degree make small differences visible on a projector.
+  float edge=abs(fract(t-.5)-.5);
+  color*=1.0-.16*(1.0-smoothstep(.015,.045,edge));
+ }
+ vec2 e=min(p.xz-lo,hi-p.xz);
+ ao=mix(.72,1.0,smoothstep(0.0,.45,e.x))*mix(.72,1.0,smoothstep(0.0,.45,e.y));
+ return color;
+}
+
+vec3 trace(vec2 sampleAt,ivec2 tile){
+ float w=scene.a[0],h=scene.a[1],scale=scene.a[3];
+ vec3 eye=read3(4),right=read3(8),up=read3(12),forward=read3(16);
+ vec2 uv=sampleAt/vec2(w,h)*2.0-1.0;uv.y=-uv.y;uv.x*=w/h;
+ vec3 ray=normalize(forward+scale*(uv.x*right+uv.y*up));
+
+ int prims=int(scene.a[24]),tiles=int(scene.a[30]),indices=int(scene.a[31]);
+ int entry=tiles+(tile.y*int(scene.a[32])+tile.x)*2;
+ int first=int(scene.a[entry]),count=int(scene.a[entry+1]);
+
+ float best=1e20;int bestAt=-1;vec3 normal=vec3(0,1,0);
+ for(int i=0;i<count;i++){
+  int j=prims+int(scene.a[indices+first+i])*PRIM;
+  if((int(scene.a[j+7])&TRANSLUCENT)!=0)continue;
+  vec3 n;float t=hit(j,eye,ray,n);
+  if(t>=0.0&&t<best){best=t;bestAt=j;normal=n;}
+ }
+
+ float daylight=scene.a[20];
+ vec3 color=mix(vec3(.80,.86,.92),vec3(.95,.96,.97),clamp(1.0-sampleAt.y/h,0.0,1.0));
+ if(bestAt>=0){
+  int flags=int(scene.a[bestAt+7]);
+  vec3 p=eye+ray*best;
+  vec3 base=read3(bestAt+16);
+  float emissive=scene.a[bestAt+15],ao=1.0;
+  if((flags&HEAT_FLOOR)!=0&&normal.y>.5){
+   base=floorColor(base,int(scene.a[bestAt+19]),p,ao);
+  } else if(abs(normal.y)<.5){
+   ao=mix(.82,1.0,smoothstep(0.0,.35,p.y));
+  }
+  vec3 sun=normalize(vec3(.42,.9,.26));
+  float diffuse=max(0.0,dot(normal,sun)),lit=1.0;
+  int casters=int(scene.a[28]),casterCount=int(scene.a[29]);
+  vec3 from=p+normal*.006;
+  for(int i=0;i<casterCount;i++){
+   int j=prims+int(scene.a[casters+i])*PRIM;
+   vec3 center=read3(j),halfSize=read3(j+4);
+   float radius=length(halfSize);
+   vec3 rel=center-from;
+   float along=dot(rel,sun);
+   if(lit==1.0&&along>-radius&&dot(rel,rel)-along*along<radius*radius){
+    vec3 n;if(j!=bestAt&&hit(j,from,sun,n)>0.0)lit=.5;
+   }
+   // Contact shadow under anything standing close to the surface.
+   if(normal.y>.7&&j!=bestAt){
+    float above=center.y-p.y;
+    if(above>0.0&&above<.75){
+     float size=max(halfSize.x,halfSize.z);
+     float near=1.0-smoothstep(size*.55,size+.16,length(center.xz-p.xz));
+     ao*=1.0-.28*near*(1.0-above/.75);
+    }
+   }
+  }
+  ao=max(ao,.55);
+  vec3 light=vec3(.55+.08*daylight)*(.86+.14*normal.y)+vec3(1.0,.96,.9)*diffuse*lit*(.28+.2*daylight);
+  light*=ao;
+  int lamps=int(scene.a[26]),lampCount=int(scene.a[25]);
+  for(int i=0;i<lampCount;i++){
+   int j=lamps+i*8;
+   vec3 rel=read3(j)-p;float d2=dot(rel,rel);
+   light+=read3(j+4)*scene.a[j+3]*max(0.0,dot(normal,normalize(rel))*.75+.25)/(1.0+1.4*d2)*.55;
+  }
+  vec3 surface=base*light;
+  surface+=.12*pow(max(0.0,dot(reflect(ray,normal),sun)),24.0)*lit;
+  color=mix(surface,base,clamp(emissive,0.0,1.0));
+ }
+
+ // Glass, air tracers, sound waves and glows in front of the nearest surface.
+ for(int i=0;i<count;i++){
+  int j=prims+int(scene.a[indices+first+i])*PRIM;
+  if((int(scene.a[j+7])&TRANSLUCENT)==0)continue;
+  vec3 n;float t=hit(j,eye,ray,n);
+  if(t>=0.0&&t<best){
+   vec3 tint=read3(j+16)*mix(.7+.3*abs(n.y),1.0,clamp(scene.a[j+15],0.0,1.0));
+   color=mix(color,tint,scene.a[j+11]);
+  }
+ }
+ return color;
+}
+
+void main(){
+ uvec2 p=gl_GlobalInvocationID.xy;uint w=uint(scene.a[0]),h=uint(scene.a[1]);if(p.x>=w||p.y>=h)return;
+ ivec2 tile=ivec2(p)/TILE;
+ int samples=int(scene.a[21]);
+ vec3 color;
+ if(samples>1){
+  color=.5*(trace(vec2(p)+vec2(.27,.31),tile)+trace(vec2(p)+vec2(.73,.69),tile));
+ } else {
+  color=trace(vec2(p)+.5,tile);
+ }
+ uvec3 rgb=uvec3(clamp(color,0.0,1.0)*255.0+.5);pixels.rgba[p.y*w+p.x]=0xff000000u|(rgb.r<<16)|(rgb.g<<8)|rgb.b;
+}
