@@ -11,7 +11,7 @@ if (!existsSync(join(motor, 'src', 'main', 'java'))) {
   throw new Error('smarthome-engine bulunamadi: ' + motor + '. Klasoru bu projenin yanina koyun veya STUDIO_ENGINE_DIR ayarlayin.');
 }
 export const classes = join(motor, 'build', 'web', 'classes');
-export const shader = join(motor, 'build', 'shaders', 'room.comp.spv');
+export const shader = join(motor, 'build', 'shaders', 'house.comp.spv');
 export const classpath = [classes, join(motor, 'lib', '*')].join(delimiter);
 
 export function javaTool(name) {

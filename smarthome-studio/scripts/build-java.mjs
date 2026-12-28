@@ -37,13 +37,13 @@ if (process.argv.includes('--test')) {
 
 if (process.argv.includes('--vulkan')) {
   mkdirSync(dirname(shader), { recursive: true });
-  execute(sdkTool('glslc'), ['--target-env=vulkan1.3', '--target-spv=spv1.3', '-O', 'shaders/room.comp', '-o', shader]);
+  execute(sdkTool('glslc'), ['--target-env=vulkan1.3', '--target-spv=spv1.3', '-O', 'shaders/house.comp', '-o', shader]);
   execute(sdkTool('spirv-val'), ['--target-env', 'vulkan1.3', shader]);
   const reportFile = join(motor, 'build', 'web', 'vulkan-report.json');
   writeFileSync(reportFile, '{}\n');
   const result = execute(javaTool('java'), ['--enable-native-access=ALL-UNNAMED', '-Dsmarthome.validation=true',
     '-Dorg.lwjgl.system.stackSize=512', '-Dsmarthome.shader=' + shader,
-    '-cp', classpath, 'smarthome.render.GpuSmoke'], {
+    '-cp', classpath, 'smarthome.render.HouseGpuSmoke'], {
     stdio: 'pipe', encoding: 'utf8',
     env: {
       ...process.env,
