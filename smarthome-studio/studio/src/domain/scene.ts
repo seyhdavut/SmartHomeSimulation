@@ -1,3 +1,4 @@
+import { mirrorSystems } from './audioLink';
 
 import type { EnvironmentConfig, ExecutionTraceEntry, Room, TelemetryPoint, VirtualDevice, WallPortal } from '../types/studio';
 import { DefinitionSchema, type EngineFrame, type ExperimentDefinition, type Pipeline } from './experiment';
@@ -35,15 +36,17 @@ export function applyFrame(scene: Scene, frame: EngineFrame): Scene {
     rooms: scene.rooms.map(room => {
       const sample = rooms.get(room.id);
       return sample ? { ...room, currentTempC: sample.temperatureC, humidityPct: sample.humidityPct,
-        co2Ppm: round(sample.co2Ppm, 0), airflowAch: sample.airflowAch, field: fields.get(room.id) } : room;
+        co2Ppm: round(sample.co2Ppm, 0), airflowAch: sample.airflowAch, noiseDb: sample.noiseDb, field: fields.get(room.id) } : room;
     }),
-    devices: scene.devices.map(device => {
+    devices: mirrorSystems(scene.devices.map(device => {
       const sample = devices.get(device.id);
-      return sample ? { ...device, x: sample.x, y: sample.y, enabled: sample.on, online: sample.online,
+      const moving = device.type === 'robot_vacuum' || device.model?.kind === 'VACUUM';
+      return sample ? { ...device, ...(moving ? { live: { x: sample.x, y: sample.y } } : { x: sample.x, y: sample.y }),
+        activeMode: sample.mode, activeFan: sample.fan, enabled: sample.on, online: sample.online,
         powerWatts: sample.powerWatts, setpoint: sample.setpoint, measurement: sample.measurement,
         readingValue: round(sample.measurement?.value ?? 0), readingUnit: sample.measurement?.unit ?? device.readingUnit,
-        audioCommand: sample.command } : device;
-    }),
+        audioCommand: sample.command, soundDb: sample.soundDb, rssiDbm: sample.rssiDbm } : device;
+    })),
   };
 }
 
