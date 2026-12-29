@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Cpu, Grid } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Box, Grid, LineChart, SlidersHorizontal, X } from 'lucide-react';
 import { usePreferences } from '../context/PreferencesContext';
 import {
   BackendConnectionState,
@@ -11,9 +11,9 @@ import {
   VulkanRenderConfig,
   WallPortal,
 } from '../types/studio';
-import { computeVulkanPipelineProfile } from '../engine/renderPipeline';
+import type { FloorMode } from '../domain/space';
 import { ThreeRenderPipeline } from './ThreeRenderPipeline';
-import { VulkanPipelineSegment } from './VulkanPipelineSegment';
+import { VulkanLiveView } from './VulkanLiveView';
 
 interface PhysicsViewportProps {
   rooms: Room[];
@@ -26,11 +26,13 @@ interface PhysicsViewportProps {
   connection: BackendConnectionState;
   authToken: string;
   runId?: string;
-  /** Fixed 3D engine, chosen once in Settings → Rendering and enforced server-side; cannot be toggled per click. */
+  /** Active 3D engine, chosen in Settings. */
   engineMode: 'three_3d' | 'vulkan_pipeline';
   viewMode?: RenderViewMode;
   onChangeViewMode?: (mode: RenderViewMode) => void;
   onUpdateEnv: (patch: Partial<EnvironmentConfig>) => void;
+  onUpdateDevice: (deviceId: string, patch: Partial<VirtualDevice>) => void;
+  readOnly?: boolean;
   onUpdateVulkan: (patch: Partial<VulkanRenderConfig>) => void;
 }
 
@@ -76,8 +78,15 @@ export const PhysicsViewport: React.FC<PhysicsViewportProps> = ({
   onChangeViewMode,
   onUpdateEnv,
   onUpdateVulkan,
+  onUpdateDevice,
+  readOnly,
 }) => {
-  const { t, themeSpec } = usePreferences();
+  const { prefs, t, themeSpec } = usePreferences();
+  const tr = prefs.language === 'tr';
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [chartOpen, setChartOpen] = useState(false);
+  const [floorMode, setFloorMode] = useState<FloorMode>('temp');
+  const [waves, setWaves] = useState(true);
   const [internalViewMode, setInternalViewMode] = useState<RenderViewMode>(engineMode);
   const viewMode = controlledViewMode ?? internalViewMode;
   const setViewMode = (mode: RenderViewMode) => {
@@ -87,11 +96,6 @@ export const PhysicsViewport: React.FC<PhysicsViewportProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
-
-  const vulkanSummary = useMemo(
-    () => computeVulkanPipelineProfile(rooms, vulkanConfig),
-    [rooms, vulkanConfig]
-  );
 
   // Render 2D thermal & airflow physics canvas when active
   useEffect(() => {
@@ -125,8 +129,8 @@ export const PhysicsViewport: React.FC<PhysicsViewportProps> = ({
       const maxX = Math.max(14, ...rooms.map((r) => r.x + r.width + 1));
       const maxY = Math.max(14, ...rooms.map((r) => r.y + r.height + 1));
       const scale = Math.min((w - 48) / maxX, (h - 48) / maxY);
-      const ox = 24;
-      const oy = 24;
+      const ox = (w - maxX * scale) / 2;
+      const oy = (h - maxY * scale) / 2;
 
       for (const room of rooms) {
         const rx = ox + room.x * scale;
@@ -212,9 +216,9 @@ export const PhysicsViewport: React.FC<PhysicsViewportProps> = ({
         ctx.fillText(`${room.currentTempC.toFixed(1)}°C`, rx + 8, ry + 36);
 
         ctx.fillStyle = themeSpec.isLight && !vulkanConfig.thermalHeatmapPass ? '#475569' : '#CBD5E1';
-        ctx.font = '400 10px "JetBrains Mono", monospace';
+        ctx.font = '400 11px "JetBrains Mono", monospace';
         ctx.fillText(
-          `${room.airflowAch.toFixed(2)} ACH · ${room.co2Ppm} ppm`,
+          `CO₂ ${room.co2Ppm} ppm`,
           rx + 8,
           ry + 52
         );
@@ -346,11 +350,23 @@ export const PhysicsViewport: React.FC<PhysicsViewportProps> = ({
   const hoveredPoint =
     hoverIndex !== null && series[hoverIndex] ? series[hoverIndex] : series[series.length - 1];
 
+  const layers = [
+    'thermalHeatmapPass', 'airflowVectorPass',
+    // The Vulkan picture draws only temperature and air flow.
+    ...(viewMode === 'vulkan_pipeline' ? [] : ['co2DispersionPass', 'humidityFieldPass', 'lightFieldPass'] as const),
+  ] as const;
+  const tab = (active: boolean) => `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border ${
+    active ? themeSpec.chipActiveClass : 'border-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
+  }`;
+
   return (
     <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden bg-transparent text-slate-900 dark:text-slate-100">
-      {/* Left Environmental Boundary & Render Pass Controls */}
-      <aside className="studio-glass-panel w-full lg:w-72 border-b lg:border-b-0 lg:border-e p-4 space-y-5 overflow-y-auto shrink-0">
+      {panelOpen && (
+      <aside className="studio-glass-panel w-full lg:w-64 border-b lg:border-b-0 lg:border-e p-4 space-y-5 overflow-y-auto shrink-0">
         <div>
+          <button type="button" className="float-right -mt-1" aria-label={t.settings.close} onClick={() => setPanelOpen(false)}>
+            <X className="w-4 h-4" />
+          </button>
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-3">
             {t.physics.envBoundary}
           </h2>
@@ -422,151 +438,74 @@ export const PhysicsViewport: React.FC<PhysicsViewportProps> = ({
 
         <div className="pt-4 border-t border-slate-300/70 dark:border-slate-800">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-3">
-            {t.physics.fieldPasses}
+            {tr ? 'Katmanlar' : 'Layers'}
           </h2>
           <div className="space-y-2 text-xs">
-            {(
-              [
-                { key: 'thermalHeatmapPass', label: t.physics.passes.thermalHeatmapPass },
-                { key: 'airflowVectorPass', label: t.physics.passes.airflowVectorPass },
-                { key: 'co2DispersionPass', label: t.physics.passes.co2DispersionPass },
-                { key: 'humidityFieldPass', label: t.physics.passes.humidityFieldPass },
-                { key: 'lightFieldPass', label: t.physics.passes.lightFieldPass },
-                { key: 'wallOcclusionCulling', label: t.physics.passes.wallOcclusionCulling },
-              ] as const
-            ).map((item) => (
-              <label
-                key={item.key}
-                className="flex items-center justify-between py-1 text-slate-700 dark:text-slate-300 cursor-pointer"
-              >
-                <span>{item.label}</span>
-                <input
-                  type="checkbox"
-                  checked={vulkanConfig[item.key]}
-                  onChange={(e) => onUpdateVulkan({ [item.key]: e.target.checked })}
-                  className="rounded border-slate-300 dark:border-slate-700 accent-cyan-500"
-                />
+            {layers.map(key => (
+              <label key={key} className="flex items-center justify-between py-1 text-slate-700 dark:text-slate-300 cursor-pointer">
+                <span>{t.physics.passes[key]}</span>
+                <input type="checkbox" checked={vulkanConfig[key]}
+                  onChange={(e) => onUpdateVulkan({ [key]: e.target.checked })} className="h-4 w-4 accent-cyan-500" />
               </label>
             ))}
-
-            <div className="pt-2 grid grid-cols-2 gap-2">
-              <div>
-                <label htmlFor="vulkan-res" className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
-                  {t.physics.framebuffer}
-                </label>
-                <select
-                  id="vulkan-res"
-                  value={vulkanConfig.resolution}
-                  onChange={(e) =>
-                    onUpdateVulkan({
-                      resolution: e.target.value as VulkanRenderConfig['resolution'],
-                    })
-                  }
-                  className="w-full px-2 py-1 bg-white dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700 rounded text-[11px] font-mono text-slate-900 dark:text-slate-200"
-                >
-                  <option value="1280x720">1280×720</option>
-                  <option value="1920x1080">1920×1080</option>
-                  <option value="2560x1440">2560×1440</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="voxel-res" className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
-                  {t.physics.voxelGrid}
-                </label>
-                <select
-                  id="voxel-res"
-                  value={vulkanConfig.voxelGridResolutionCm}
-                  onChange={(e) =>
-                    onUpdateVulkan({
-                      voxelGridResolutionCm: Number(e.target.value) as 10 | 25 | 50,
-                    })
-                  }
-                  className="w-full px-2 py-1 bg-white dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700 rounded text-[11px] font-mono text-slate-900 dark:text-slate-200"
-                >
-                  <option value={10}>10 cm</option>
-                  <option value={25}>25 cm</option>
-                  <option value={50}>50 cm</option>
-                </select>
-              </div>
-            </div>
           </div>
         </div>
 
-        {/* Live Java Vulkan Render Pipeline Summary Card (only when Vulkan is the active engine) */}
-        {engineMode === 'vulkan_pipeline' && (
-          <div className="pt-4 border-t border-slate-300/70 dark:border-slate-800">
-            <div className="studio-glass-card rounded-xl border p-3 space-y-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-fuchsia-600 dark:text-fuchsia-300 flex items-center gap-1.5">
-                  <Cpu className="w-3.5 h-3.5" />
-                  {t.physics.javaVulkanGraph}
-                </span>
-                <span className={`font-mono text-[10px] ${themeSpec.accentTextClass}`}>
-                  {vulkanSummary.commandBufferHash}
-                </span>
-              </div>
-              <div className="flex justify-between text-[11px] font-mono text-slate-600 dark:text-slate-400 tabular-nums">
-                <span>{vulkanSummary.totalFrameTimeUs} µs</span>
-                <span>{vulkanSummary.vramEstimateMb.toFixed(1)} MB VRAM</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setViewMode('vulkan_pipeline')}
-                className="w-full py-1.5 rounded-lg border border-fuchsia-500/40 bg-fuchsia-500/15 hover:bg-fuchsia-500/25 text-fuchsia-700 dark:text-fuchsia-200 font-medium text-[11px] transition-colors"
-              >
-                {t.physics.inspectVulkan}
-              </button>
-            </div>
-          </div>
-        )}
       </aside>
+      )}
 
       {/* Main Render Pipeline Stage + Bottom Telemetry Chart */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
-        {/* Render Pipeline Switcher & Thermal Scale Header */}
-        <div className="studio-glass-panel h-11 px-4 border-b flex flex-wrap items-center justify-between gap-3 text-xs shrink-0">
-          <div className="flex items-center gap-1.5" role="tablist" aria-label={t.physics.fieldPasses}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === engineMode}
-              onClick={() => setViewMode(engineMode)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border ${
-                viewMode === engineMode
-                  ? themeSpec.chipActiveClass
-                  : 'border-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
-              }`}
-            >
-              {engineMode === 'vulkan_pipeline' ? <Cpu className="w-3.5 h-3.5" /> : <Box className="w-3.5 h-3.5" />}
-              <span>{t.physics.views[engineMode]}</span>
+        <div className="studio-glass-panel min-h-11 px-4 py-1 border-b flex flex-wrap items-center justify-between gap-3 text-xs shrink-0">
+          <div className="flex items-center gap-1.5" role="tablist">
+            <button type="button" role="tab" aria-selected={viewMode !== 'physics_2d'} onClick={() => setViewMode(engineMode)}
+              className={tab(viewMode !== 'physics_2d')}>
+              <Box className="w-3.5 h-3.5" />
+              <span>{(tr ? '3B' : '3D') + ' · ' + (engineMode === 'vulkan_pipeline' ? 'Vulkan' : 'Three.js')}</span>
             </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'physics_2d'}
-              onClick={() => setViewMode('physics_2d')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border ${
-                viewMode === 'physics_2d'
-                  ? themeSpec.chipActiveClass
-                  : 'border-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/50'
-              }`}
-            >
+            <button type="button" role="tab" aria-selected={viewMode === 'physics_2d'} onClick={() => setViewMode('physics_2d')}
+              className={tab(viewMode === 'physics_2d')}>
               <Grid className="w-3.5 h-3.5" />
-              <span>{t.physics.views.physics_2d}</span>
+              <span>{tr ? '2B ısı haritası' : '2D heat map'}</span>
             </button>
           </div>
 
-          <div className="flex items-center gap-3 font-mono tabular-nums text-[11px] text-slate-700 dark:text-slate-300">
-            <span>12°C</span>
-            <div
-              className="w-24 h-2.5 rounded-sm"
-              style={{
-                background: 'linear-gradient(90deg, #1c4eb6 0%, #10a898 50%, #e8482c 100%)',
-              }}
-              aria-hidden="true"
-            />
-            <span>30°C</span>
+          {viewMode === 'physics_2d' && (
+            <div className="flex items-center gap-3 font-mono tabular-nums text-slate-700 dark:text-slate-300">
+              <span>12°C</span>
+              <div className="w-24 h-2.5 rounded-sm" aria-hidden="true"
+                style={{ background: 'linear-gradient(90deg, #1c4eb6 0%, #10a898 50%, #e8482c 100%)' }} />
+              <span>30°C</span>
+            </div>
+          )}
+
+          {viewMode !== 'physics_2d' && (
+            <div className="flex items-center gap-1" role="group" aria-label={tr ? 'Zemin görünümü' : 'Floor overlay'}>
+              <span className="text-slate-600 dark:text-slate-400">{tr ? 'Zemin:' : 'Floor:'}</span>
+              {([['temp', tr ? 'Sıcaklık' : 'Temperature'], ['sound', tr ? 'Ses (dB)' : 'Sound (dB)'],
+                ['wifi', 'Wi-Fi (dBm)']] as const).map(([mode, label]) => (
+                <button key={mode} type="button" aria-pressed={floorMode === mode} onClick={() => setFloorMode(mode)}
+                  className={tab(floorMode === mode)}>
+                  {label}
+                </button>
+              ))}
+              <label className="ml-2 flex items-center gap-1 cursor-pointer">
+                <input type="checkbox" checked={waves} onChange={event => setWaves(event.target.checked)}
+                  className="h-4 w-4 accent-cyan-500" />
+                <span>{tr ? 'Dalgalar' : 'Waves'}</span>
+              </label>
+            </div>
+          )}
+
+          <div className="flex items-center gap-1.5">
+            <button type="button" aria-expanded={panelOpen} onClick={() => setPanelOpen(open => !open)} className={tab(panelOpen)}>
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>{tr ? 'Hava ve katmanlar' : 'Weather & layers'}</span>
+            </button>
+            <button type="button" aria-expanded={chartOpen} onClick={() => setChartOpen(open => !open)} className={tab(chartOpen)}>
+              <LineChart className="w-3.5 h-3.5" />
+              <span>{tr ? 'Grafik' : 'Chart'}</span>
+            </button>
           </div>
         </div>
 
@@ -579,19 +518,19 @@ export const PhysicsViewport: React.FC<PhysicsViewportProps> = ({
             env={env}
             vulkanConfig={vulkanConfig}
             isRunning={isRunning}
-            onUpdateVulkan={onUpdateVulkan}
+            onUpdateDevice={onUpdateDevice}
+            readOnly={readOnly}
+            floorMode={floorMode}
+            waves={waves}
           />
         )}
 
         {viewMode === 'vulkan_pipeline' && (
-          <VulkanPipelineSegment
-            rooms={rooms}
-            vulkanConfig={vulkanConfig}
-            connection={connection}
-            authToken={authToken}
-            runId={runId}
-            onUpdateVulkan={onUpdateVulkan}
-          />
+          <div className="flex-1 flex flex-col min-h-0 p-3">
+            <VulkanLiveView rooms={rooms} devices={devices} baseUrl={connection.baseUrl} authToken={authToken} runId={runId}
+              heatmap={vulkanConfig.thermalHeatmapPass} airflow={vulkanConfig.airflowVectorPass}
+              onUpdateDevice={onUpdateDevice} readOnly={readOnly} floorMode={floorMode} waves={waves} />
+          </div>
         )}
 
         {viewMode === 'physics_2d' && (
@@ -607,8 +546,7 @@ export const PhysicsViewport: React.FC<PhysicsViewportProps> = ({
           </div>
         )}
 
-        {/* Bottom Multi-Channel Telemetry Chart (kept visible below 3D and 2D viewports) */}
-        {viewMode !== 'vulkan_pipeline' && (
+        {chartOpen && (
           <div className="studio-glass-panel border-t px-4 py-3 shrink-0">
             <div className="flex flex-wrap items-center justify-between gap-4 mb-1.5 text-xs">
               <div className="flex items-center gap-4">
@@ -633,12 +571,8 @@ export const PhysicsViewport: React.FC<PhysicsViewportProps> = ({
 
               {hoveredPoint && (
                 <div className="font-mono tabular-nums text-slate-700 dark:text-slate-300 flex items-center gap-4">
-                  <span>
-                    {t.toolbar.tick} {hoveredPoint.tick}
-                  </span>
                   <span>{hoveredPoint.avgIndoorTempC.toFixed(2)}°C</span>
                   <span>{hoveredPoint.totalPowerKw.toFixed(2)} kW</span>
-                  <span>{hoveredPoint.airflowCfm} CFM</span>
                 </div>
               )}
             </div>
@@ -666,7 +600,7 @@ export const PhysicsViewport: React.FC<PhysicsViewportProps> = ({
                       y={y + 3}
                       textAnchor="end"
                       fill={themeSpec.isLight ? '#475569' : '#64748B'}
-                      fontSize="10"
+                      fontSize="11"
                       fontFamily="JetBrains Mono, monospace"
                     >
                       {val}°
