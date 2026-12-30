@@ -13,6 +13,10 @@ import { usePreferences } from '../context/PreferencesContext';
 import { DEVICE_CATALOG_META } from '../data/seedProject';
 import { clampDeviceToRoom, computeRoomArea, findContainingRoom } from '../engine/validation';
 import { formatMessage } from '../i18n';
+import { NewDeviceForm } from './NewDeviceForm';
+import { AlgorithmPicker, algorithmKind } from './AlgorithmPicker';
+import { AudioControls } from './AudioControls';
+import { isAudioDevice } from '../hooks/useMusicPlayer';
 import {
   BlueprintTool,
   DeviceType,
@@ -29,6 +33,7 @@ interface BlueprintDesignerProps {
   onAddRoom: (room: Room) => void;
   onUpdateRoom: (roomId: string, patch: Partial<Room>) => void;
   onDeleteRoom: (roomId: string) => void;
+  onMoveRoom: (roomId: string, x: number, y: number) => void;
   onAddPortal: (portal: WallPortal) => void;
   onAddDevice: (device: VirtualDevice) => void;
   onUpdateDevice: (deviceId: string, patch: Partial<VirtualDevice>) => void;
@@ -36,6 +41,29 @@ interface BlueprintDesignerProps {
 }
 
 const PIXELS_PER_METER = 44;
+const ORIGIN_PX = 24;
+const PAN_STEP_PX = 40;
+const HOME_VIEW = { zoom: 1, x: 0, y: 0 };
+
+const clampZoom = (z: number) => Math.min(1.6, Math.max(0.7, Number(z.toFixed(2))));
+
+/** Where a picked-up room would land: 0.1 m snap, schema coordinate limits, no overlap. */
+const placeRoom = (room: Room, x: number, y: number, rooms: Room[]) => {
+  const snap = (v: number, size: number) =>
+    Math.min(500 - size, Math.max(-500, Math.round(v * 10) / 10));
+  const nx = snap(x, room.width);
+  const ny = snap(y, room.height);
+  const eps = 1e-6; // shared walls are fine
+  const valid = !rooms.some(
+    (o) =>
+      o.id !== room.id &&
+      nx < o.x + o.width - eps &&
+      o.x < nx + room.width - eps &&
+      ny < o.y + o.height - eps &&
+      o.y < ny + room.height - eps
+  );
+  return { roomId: room.id, x: nx, y: ny, valid };
+};
 
 export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
   rooms,
@@ -44,12 +72,15 @@ export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
   onAddRoom,
   onUpdateRoom,
   onDeleteRoom,
+  onMoveRoom,
   onAddPortal,
   onAddDevice,
   onUpdateDevice,
   onDeleteDevice,
 }) => {
-  const { t, themeSpec } = usePreferences();
+  const { prefs, t, themeSpec } = usePreferences();
+  const tr = prefs.language === 'tr';
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -58,7 +89,22 @@ export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
   const [selectedRoomId, setSelectedRoomId] = useState<string>(rooms[0]?.id ?? '');
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
   const [cursorMeters, setCursorMeters] = useState<{ x: number; y: number } | null>(null);
-  const [zoom, setZoom] = useState(1);
+  const [view, setView] = useState(HOME_VIEW); // x/y: camera pan in screen pixels
+  const { zoom } = view;
+  const [roomMove, setRoomMove] = useState<ReturnType<typeof placeRoom> | null>(null);
+  const roomMoveRef = useRef<{
+    roomId: string;
+    grabX: number;
+    grabY: number;
+    held: boolean;
+    pickupPress: boolean;
+    dragged: boolean;
+  } | null>(null);
+  const panRef = useRef<{ clientX: number; clientY: number } | null>(null);
+  const [panning, setPanning] = useState(false);
+  const spaceRef = useRef(false);
+  const [spaceHeld, setSpaceHeld] = useState(false);
+  const hoverRef = useRef(false);
 
   const dragStateRef = useRef<{
     kind: 'none' | 'draw-room' | 'move-device';
@@ -84,18 +130,123 @@ export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
   const getDeviceLabel = (type: DeviceType) =>
     t.devices.catalog[type] ?? DEVICE_CATALOG_META[type].label;
 
-  const clientToMeters = (clientX: number, clientY: number) => {
+  const clientToRawMeters = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
     const scale = PIXELS_PER_METER * zoom;
-    const rawX = (clientX - rect.left - 24) / scale;
-    const rawY = (clientY - rect.top - 24) / scale;
     return {
-      x: Math.round(rawX * 4) / 4,
-      y: Math.round(rawY * 4) / 4,
+      x: (clientX - rect.left - ORIGIN_PX - view.x) / scale,
+      y: (clientY - rect.top - ORIGIN_PX - view.y) / scale,
     };
   };
+
+  const clientToMeters = (clientX: number, clientY: number) => {
+    const raw = clientToRawMeters(clientX, clientY);
+    return { x: Math.round(raw.x * 4) / 4, y: Math.round(raw.y * 4) / 4 };
+  };
+
+  /** Changes zoom while keeping the canvas pixel (px, py) over the same spot of the plan. */
+  const zoomAt = (delta: number, px?: number, py?: number) => {
+    const container = containerRef.current;
+    const cx = px ?? (container?.clientWidth ?? 0) / 2;
+    const cy = py ?? (container?.clientHeight ?? 0) / 2;
+    setView((v) => {
+      const next = clampZoom(v.zoom + delta);
+      const ratio = next / v.zoom;
+      return {
+        zoom: next,
+        x: cx - ORIGIN_PX - (cx - ORIGIN_PX - v.x) * ratio,
+        y: cy - ORIGIN_PX - (cy - ORIGIN_PX - v.y) * ratio,
+      };
+    });
+  };
+
+  const cancelRoomMove = () => {
+    roomMoveRef.current = null;
+    setRoomMove(null);
+  };
+
+  const roomMoveAt = (clientX: number, clientY: number) => {
+    const move = roomMoveRef.current;
+    const room = move && rooms.find((r) => r.id === move.roomId);
+    if (!move || !room) return null;
+    const pt = clientToRawMeters(clientX, clientY);
+    return placeRoom(room, pt.x - move.grabX, pt.y - move.grabY, rooms);
+  };
+
+  // Choosing another tool drops a picked-up room back where it was.
+  useEffect(() => {
+    cancelRoomMove();
+  }, [tool]);
+
+  // Wheel pans, ctrl+wheel (and trackpad pinch) zooms. Native listener so preventDefault works.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const unit = e.deltaMode === 1 ? 16 : 1;
+      if (e.ctrlKey || e.metaKey) {
+        const rect = canvas.getBoundingClientRect();
+        const delta = Math.max(-0.15, Math.min(0.15, -e.deltaY * unit * 0.0025));
+        zoomAt(delta, e.clientX - rect.left, e.clientY - rect.top);
+        return;
+      }
+      const sideways = e.shiftKey && e.deltaX === 0;
+      const dx = (sideways ? e.deltaY : e.deltaX) * unit;
+      const dy = (sideways ? 0 : e.deltaY) * unit;
+      setView((v) => ({ ...v, x: v.x - dx, y: v.y - dy }));
+    };
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', onWheel);
+  }, []);
+
+  useEffect(() => {
+    const setSpace = (held: boolean) => {
+      spaceRef.current = held;
+      setSpaceHeld(held);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (e.key === 'Escape') {
+        cancelRoomMove();
+        return;
+      }
+      if (target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      if (e.code === 'Space') {
+        if (hoverRef.current || target === document.body) {
+          e.preventDefault();
+          setSpace(true);
+        }
+        return;
+      }
+      const step = {
+        ArrowLeft: [1, 0],
+        ArrowRight: [-1, 0],
+        ArrowUp: [0, 1],
+        ArrowDown: [0, -1],
+      }[e.key];
+      const ours = target === document.body || !!rootRef.current?.contains(target);
+      if (!step || !ours || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      setView((v) => ({ ...v, x: v.x + step[0] * PAN_STEP_PX, y: v.y + step[1] * PAN_STEP_PX }));
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code !== 'Space') return;
+      if (spaceRef.current) e.preventDefault();
+      setSpace(false);
+    };
+    const onBlur = () => setSpace(false);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, []);
 
   // Render floor plan on canvas
   useEffect(() => {
@@ -125,14 +276,16 @@ export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
       ctx.fillRect(0, 0, w, h);
 
       const scale = PIXELS_PER_METER * zoom;
-      const ox = 24;
-      const oy = 24;
+      const ox = ORIGIN_PX + view.x;
+      const oy = ORIGIN_PX + view.y;
 
+      const minMetersX = Math.floor(-ox / scale);
+      const minMetersY = Math.floor(-oy / scale);
       const maxMetersX = Math.ceil((w - ox) / scale) + 1;
       const maxMetersY = Math.ceil((h - oy) / scale) + 1;
 
       ctx.lineWidth = 1;
-      for (let mx = 0; mx <= maxMetersX; mx += 0.5) {
+      for (let mx = minMetersX; mx <= maxMetersX; mx += 0.5) {
         const px = ox + mx * scale;
         ctx.strokeStyle = mx % 1 === 0 ? themeSpec.canvasMajorGridHex : themeSpec.canvasGridHex;
         ctx.beginPath();
@@ -140,7 +293,7 @@ export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
         ctx.lineTo(px, h);
         ctx.stroke();
       }
-      for (let my = 0; my <= maxMetersY; my += 0.5) {
+      for (let my = minMetersY; my <= maxMetersY; my += 0.5) {
         const py = oy + my * scale;
         ctx.strokeStyle = my % 1 === 0 ? themeSpec.canvasMajorGridHex : themeSpec.canvasGridHex;
         ctx.beginPath();
@@ -149,7 +302,20 @@ export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
         ctx.stroke();
       }
 
-      for (const room of rooms) {
+      // A picked-up room (and its devices; portals are room-relative) is drawn at the pointer.
+      const moved = roomMove && rooms.find((r) => r.id === roomMove.roomId);
+      const shownRooms = moved
+        ? [...rooms.filter((r) => r !== moved), { ...moved, x: roomMove.x, y: roomMove.y }]
+        : rooms;
+      const shownDevices = moved
+        ? devices.map((d) =>
+            d.roomId === moved.id
+              ? { ...d, x: d.x + roomMove.x - moved.x, y: d.y + roomMove.y - moved.y }
+              : d
+          )
+        : devices;
+
+      for (const room of shownRooms) {
         const rx = ox + room.x * scale;
         const ry = oy + room.y * scale;
         const rw = room.width * scale;
@@ -170,6 +336,14 @@ export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
         ctx.strokeRect(rx, ry, rw, rh);
         ctx.shadowBlur = 0;
 
+        if (roomMove && !roomMove.valid && room.id === roomMove.roomId) {
+          ctx.fillStyle = 'rgba(244, 63, 94, 0.30)';
+          ctx.fillRect(rx, ry, rw, rh);
+          ctx.strokeStyle = '#F43F5E';
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(rx, ry, rw, rh);
+        }
+
         ctx.fillStyle = themeSpec.isLight ? '#0f172a' : '#E2E8F0';
         ctx.font = '600 11px "Plus Jakarta Sans", sans-serif';
         ctx.fillText(room.name, rx + 8, ry + 16);
@@ -184,7 +358,7 @@ export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
       }
 
       for (const portal of portals) {
-        const room = rooms.find((r) => r.id === portal.roomId);
+        const room = shownRooms.find((r) => r.id === portal.roomId);
         if (!room) continue;
         let px = ox + room.x * scale;
         let py = oy + room.y * scale;
@@ -213,7 +387,7 @@ export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
         ctx.fillRect(px, py, pw, ph);
       }
 
-      for (const dev of devices) {
+      for (const dev of shownDevices) {
         const dx = ox + dev.x * scale;
         const dy = oy + dev.y * scale;
         const isSel = dev.id === selectedDeviceId;
@@ -258,7 +432,8 @@ export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
         ctx.fillStyle = themeSpec.isLight ? '#1e293b' : '#CBD5E1';
         ctx.font = '500 10px "JetBrains Mono", monospace';
         ctx.textBaseline = 'top';
-        ctx.fillText(`${dev.readingValue}${dev.readingUnit}`, dx, dy + 14);
+        // Only sensors have a reading; actuators show what they are drawing.
+        ctx.fillText(dev.category === 'sensor' ? `${Math.round(dev.readingValue * 10) / 10}${dev.readingUnit}` : `${Math.round(dev.powerWatts)}W`, dx, dy + 14);
         ctx.textAlign = 'left';
       }
 
@@ -286,9 +461,27 @@ export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
     const observer = new ResizeObserver(render);
     observer.observe(container);
     return () => observer.disconnect();
-  }, [rooms, portals, devices, selectedRoomId, selectedDeviceId, zoom, drawPreview, themeSpec]);
+  }, [rooms, portals, devices, selectedRoomId, selectedDeviceId, view, roomMove, drawPreview, themeSpec]);
+
+  const startPan = (e: React.MouseEvent) => {
+    panRef.current = { clientX: e.clientX, clientY: e.clientY };
+    setPanning(true);
+  };
 
   const handleCanvasMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (e.button === 1 || (e.button === 0 && spaceRef.current)) {
+      e.preventDefault();
+      startPan(e);
+      return;
+    }
+    if (e.button !== 0) return;
+
+    if (roomMoveRef.current) {
+      roomMoveRef.current.held = true;
+      roomMoveRef.current.pickupPress = false;
+      return;
+    }
+
     const pt = clientToMeters(e.clientX, e.clientY);
 
     if (tool === 'draw-room') {
@@ -380,16 +573,51 @@ export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
       return;
     }
 
-    const hitRoom = findContainingRoom(pt.x, pt.y, rooms);
-    if (hitRoom) {
-      setSelectedDeviceId(null);
-      setSelectedRoomId(hitRoom.id);
+    const raw = clientToRawMeters(e.clientX, e.clientY);
+    const hitRoom = findContainingRoom(raw.x, raw.y, rooms);
+    if (!hitRoom) {
+      startPan(e);
+      return;
+    }
+    setSelectedDeviceId(null);
+    setSelectedRoomId(hitRoom.id);
+    if (e.detail === 2) {
+      // Double-click on empty floor picks the room up.
+      e.preventDefault();
+      roomMoveRef.current = {
+        roomId: hitRoom.id,
+        grabX: raw.x - hitRoom.x,
+        grabY: raw.y - hitRoom.y,
+        held: true,
+        pickupPress: true,
+        dragged: false,
+      };
+      setRoomMove({ roomId: hitRoom.id, x: hitRoom.x, y: hitRoom.y, valid: true });
     }
   };
 
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const pt = clientToMeters(e.clientX, e.clientY);
     setCursorMeters(pt);
+
+    const pan = panRef.current;
+    if (pan) {
+      const dx = e.clientX - pan.clientX;
+      const dy = e.clientY - pan.clientY;
+      panRef.current = { clientX: e.clientX, clientY: e.clientY };
+      setView((v) => ({ ...v, x: v.x + dx, y: v.y + dy }));
+      return;
+    }
+
+    const move = roomMoveRef.current;
+    if (move) {
+      const next = roomMoveAt(e.clientX, e.clientY);
+      if (!next) return;
+      const room = rooms.find((r) => r.id === move.roomId)!;
+      if (move.held && (next.x !== room.x || next.y !== room.y)) move.dragged = true;
+      setRoomMove(next);
+      return;
+    }
 
     const ds = dragStateRef.current;
     if (ds.kind === 'draw-room') {
@@ -408,15 +636,34 @@ export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
     }
   };
 
-  const handleCanvasMouseUp = () => {
+  const handleCanvasMouseUp = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const move = roomMoveRef.current;
+    if (!panRef.current && move?.held && e.button === 0) {
+      // Releasing the second click of the double-click keeps the room on the pointer.
+      if (move.pickupPress && !move.dragged) {
+        move.held = false;
+        move.pickupPress = false;
+        return;
+      }
+      const drop = roomMoveAt(e.clientX, e.clientY);
+      if (drop?.valid) onMoveRoom(drop.roomId, drop.x, drop.y);
+      cancelRoomMove();
+      return;
+    }
+    endDrag();
+  };
+
+  const endDrag = () => {
+    panRef.current = null;
+    setPanning(false);
     const ds = dragStateRef.current;
     if (ds.kind === 'draw-room' && drawPreview) {
       if (drawPreview.w >= 2 && drawPreview.h >= 2) {
         const newRoom: Room = {
           id: `room-${Date.now()}`,
           name: formatMessage(t.blueprint.defaultRoomName, { index: rooms.length + 1 }),
-          x: Math.max(0.5, drawPreview.x),
-          y: Math.max(0.5, drawPreview.y),
+          x: Math.max(-500, Math.min(470, drawPreview.x)),
+          y: Math.max(-500, Math.min(470, drawPreview.y)),
           width: Math.min(30, Math.round(drawPreview.w * 2) / 2),
           height: Math.min(30, Math.round(drawPreview.h * 2) / 2),
           ceilingHeight: 2.8,
@@ -473,7 +720,7 @@ export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
   const roomLabel = selectedRoom?.name ?? t.blueprint.zones;
 
   return (
-    <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden text-slate-900 dark:text-slate-100">
+    <div ref={rootRef} className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden text-slate-900 dark:text-slate-100">
       {/* Left Tool & Device Palette */}
       <aside className="studio-glass-panel w-full lg:w-64 border-b lg:border-b-0 lg:border-r p-4 flex flex-col gap-5 overflow-y-auto shrink-0">
         <div>
@@ -545,7 +792,7 @@ export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
                     }}
                     className="flex-1 flex items-center gap-2 px-2.5 py-1.5 text-left text-xs min-w-0"
                   >
-                    <span className="font-mono text-[10px] px-1.5 py-0.5 bg-slate-200 dark:bg-slate-800 rounded text-slate-700 dark:text-slate-300 shrink-0">
+                    <span className="font-mono text-[11px] px-1.5 py-0.5 bg-slate-200 dark:bg-slate-800 rounded text-slate-700 dark:text-slate-300 shrink-0">
                       {meta.shortCode}
                     </span>
                     <span className="truncate">{label}</span>
@@ -563,6 +810,10 @@ export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
               );
             })}
           </div>
+          <NewDeviceForm room={selectedRoom} onAdd={(device) => {
+            onAddDevice(device);
+            setSelectedDeviceId(device.id);
+          }} />
         </div>
       </aside>
 
@@ -588,6 +839,16 @@ export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
                           : t.blueprint.modes.select}
               </strong>
             </span>
+            <span
+              className="truncate text-[11px]"
+              title={tr
+                ? 'Odada boş yere çift tıkla: odayı taşı, tıkla/bırak: yerleştir, Esc: iptal. Kaydır: boş alanı sürükle, tekerlek, ok tuşları, Boşluk veya orta tuşla sürükle. Ctrl+tekerlek: yakınlaştır.'
+                : 'Double-click empty floor to move a room, click/release to place, Esc cancels. Pan: drag the background, wheel, arrow keys, Space or middle-button drag. Ctrl+wheel zooms.'}
+            >
+              {tr
+                ? 'Çift tık: odayı taşı (Esc: iptal) · Kaydır: sürükle / tekerlek / oklar'
+                : 'Double-click: move room (Esc cancels) · Pan: drag / wheel / arrows'}
+            </span>
           </div>
           <div className="flex items-center gap-4 font-mono tabular-nums text-slate-600 dark:text-slate-400 shrink-0">
             {cursorMeters && (
@@ -598,7 +859,7 @@ export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
             <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => setZoom((z) => Math.max(0.7, Number((z - 0.15).toFixed(2))))}
+                onClick={() => zoomAt(-0.15)}
                 className="px-2 py-0.5 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 rounded text-slate-800 dark:text-slate-200"
                 aria-label={t.blueprint.zoomOut}
               >
@@ -607,7 +868,7 @@ export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
               <span className="px-1.5">{Math.round(zoom * 100)}%</span>
               <button
                 type="button"
-                onClick={() => setZoom((z) => Math.min(1.6, Number((z + 0.15).toFixed(2))))}
+                onClick={() => zoomAt(0.15)}
                 className="px-2 py-0.5 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 rounded text-slate-800 dark:text-slate-200"
                 aria-label={t.blueprint.zoomIn}
               >
@@ -615,7 +876,8 @@ export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setZoom(1)}
+                onClick={() => setView(HOME_VIEW)}
+                title={tr ? 'Görünümü sıfırla' : 'Reset view'}
                 className="p-1 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
                 aria-label={t.blueprint.resetZoom}
               >
@@ -632,11 +894,17 @@ export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
             onMouseDown={handleCanvasMouseDown}
             onMouseMove={handleCanvasMouseMove}
             onMouseUp={handleCanvasMouseUp}
-            onMouseLeave={() => {
-              setCursorMeters(null);
-              handleCanvasMouseUp();
+            onMouseEnter={() => {
+              hoverRef.current = true;
             }}
-            className="block w-full h-full cursor-crosshair"
+            onMouseLeave={() => {
+              hoverRef.current = false;
+              setCursorMeters(null);
+              endDrag();
+            }}
+            className={`block w-full h-full ${
+              panning || roomMove ? 'cursor-grabbing' : spaceHeld ? 'cursor-grab' : 'cursor-crosshair'
+            }`}
           />
         </div>
       </div>
@@ -728,6 +996,20 @@ export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
                 {selectedDevice.enabled ? t.blueprint.enabled : t.blueprint.disabled}
               </button>
             </div>
+
+            {isAudioDevice(selectedDevice) && (
+              <div className="text-xs">
+                <AudioControls device={selectedDevice}
+                  onChange={(patch) => onUpdateDevice(selectedDevice.id, patch)} />
+              </div>
+            )}
+
+            {algorithmKind(selectedDevice) && (
+              <div className="text-xs">
+                <AlgorithmPicker kind={algorithmKind(selectedDevice)!} value={selectedDevice.algorithm}
+                  onChange={(algorithm) => onUpdateDevice(selectedDevice.id, { algorithm })} />
+              </div>
+            )}
 
             <div>
               <label htmlFor="dev-fault-select" className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
@@ -823,6 +1105,25 @@ export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
             </div>
 
             <div>
+              <label htmlFor="room-sound" className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
+                {prefs.language === 'tr' ? 'Ses yalıtımı' : 'Sound insulation'}
+              </label>
+              <select
+                id="room-sound"
+                value={selectedRoom.soundInsulation ?? 'normal'}
+                onChange={(e) =>
+                  onUpdateRoom(selectedRoom.id, { soundInsulation: e.target.value as Room['soundInsulation'] })
+                }
+                className="w-full px-2.5 py-1.5 bg-white dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700 rounded-md text-xs"
+              >
+                <option value="low">{prefs.language === 'tr' ? 'Zayıf' : 'Low'}</option>
+                <option value="normal">Normal</option>
+                <option value="high">{prefs.language === 'tr' ? 'İyi' : 'High'}</option>
+                <option value="studio">{prefs.language === 'tr' ? 'Stüdyo (çok iyi)' : 'Studio (very high)'}</option>
+              </select>
+            </div>
+
+            <div>
               <label htmlFor="room-occupants" className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
                 {formatMessage(t.blueprint.simulatedOccupants, { count: selectedRoom.occupantCount })}
               </label>
@@ -850,20 +1151,13 @@ export const BlueprintDesigner: React.FC<BlueprintDesignerProps> = ({
               <div className="flex justify-between">
                 <span className="text-slate-600 dark:text-slate-400">{t.blueprint.co2Level}</span>
                 <span className="font-mono tabular-nums">
-                  {selectedRoom.co2Ppm} ppm
+                  {Math.round(selectedRoom.co2Ppm)} ppm
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-600 dark:text-slate-400">{t.blueprint.airExchange}</span>
                 <span className="font-mono tabular-nums">
                   {selectedRoom.airflowAch.toFixed(2)} ACH
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-600 dark:text-slate-400">{t.blueprint.netThermalFlux}</span>
-                <span className="font-mono tabular-nums">
-                  {selectedRoom.thermalFluxWatts > 0 ? '+' : ''}
-                  {selectedRoom.thermalFluxWatts} W
                 </span>
               </div>
             </div>
