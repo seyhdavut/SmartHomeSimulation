@@ -122,8 +122,6 @@ export interface TranslationBundle {
       threeJs: { name: string; desc: string };
       vulkan: { name: string; desc: string };
       vulkanUnavailable: string;
-      restarting: string;
-      restartError: string;
     };
     languageSectionTitle: string;
     languageSectionDesc: string;

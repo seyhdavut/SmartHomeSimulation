@@ -44,8 +44,11 @@ import {
 import { validateJavaPluginSource } from './engine/validation';
 import { computeVulkanPipelineProfile } from './engine/renderPipeline';
 import { DEFAULT_PIPELINE, type EngineFrame, type Pipeline } from './domain/experiment';
+import { mirrorSystems, patchDevices } from './domain/audioLink';
+import { useWorkspace } from './hooks/useWorkspace';
 import { definition, telemetry, traces as frameTraces, type Scene } from './domain/scene';
 import { useSimulationSession } from './hooks/useSimulationSession';
+import { useMusicPlayer } from './hooks/useMusicPlayer';
 import { AssistantAuditLogger } from './assistant/auditLog';
 import { buildSystemContextSnapshot } from './assistant/contextProvider';
 import { SystemControlExecutor } from './assistant/executor';
@@ -68,12 +71,10 @@ import { BackendSettingsModal } from './components/BackendSettingsModal';
 import { SettingsModal } from './components/SettingsModal';
 import { LavaLampBackground } from './components/LavaLampBackground';
 import { AssistantPanel } from './components/AssistantPanel';
-import { QuickChatDock } from './components/QuickChatDock';
 import { WaterDropOverlay } from './components/WaterDropOverlay';
 import { AccountDialog } from './components/AccountDialog';
 import { ExperimentDialog } from './components/ExperimentDialog';
 import { PipelineDialog } from './components/PipelineDialog';
-import { MusicPlayer } from './components/MusicPlayer';
 
 const PhysicsViewport = lazy(async () => ({ default: (await import('./components/PhysicsViewport')).PhysicsViewport }));
 
@@ -115,7 +116,6 @@ export default function App() {
   });
   const [backendModalOpen, setBackendModalOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<'appearance' | 'language' | 'rendering'>('appearance');
   const [dialog, setDialog] = useState<'pipeline' | 'experiments' | 'account' | null>(null);
 
   // Studio Workspace State
@@ -124,7 +124,9 @@ export default function App() {
   const [engineMode, setEngineMode] = useState<'three_3d' | 'vulkan_pipeline'>('three_3d');
   const [rooms, setRooms] = useState<Room[]>(SEED_ROOMS);
   const [portals, setPortals] = useState<WallPortal[]>(SEED_PORTALS);
-  const [devices, setDevices] = useState<VirtualDevice[]>(SEED_DEVICES);
+  const [storedDevices, setDevices] = useState<VirtualDevice[]>(SEED_DEVICES);
+  // Every view and the engine see speakers exactly as their music system drives them.
+  const devices = useMemo(() => mirrorSystems(storedDevices), [storedDevices]);
   const [plugins, setPlugins] = useState<JavaPlugin[]>(() => [createControllerDraft('ExampleThermostat')]);
   const [env, setEnv] = useState<EnvironmentConfig>(SEED_ENVIRONMENT);
   const [pipeline, setPipeline] = useState<Pipeline>(DEFAULT_PIPELINE);
@@ -140,7 +142,7 @@ export default function App() {
 
   // Assistant UI & Controller State
   const [assistantOpen, setAssistantOpen] = useState(false);
-  const [aiEnabled, setAiEnabled] = useState(true);
+  const [aiEnabled] = useState(true);
   const [selectedModel, setSelectedModel] = useState(() => {
     if (typeof window === 'undefined') return DEFAULT_ASSISTANT_MODEL;
     return window.localStorage.getItem('simstudio_ai_model_v2') || DEFAULT_ASSISTANT_MODEL;
@@ -216,8 +218,7 @@ export default function App() {
     return () => { current = false; window.clearInterval(timer); };
   }, [backendUrl]);
 
-  // Load the server-wide render engine choice (Settings → Rendering). This is a fixed,
-  // process-level setting — switching it restarts the whole Studio server.
+  // The render engine this server was started with (Settings → Rendering).
   useEffect(() => {
     if (!api) return;
     let current = true;
@@ -261,17 +262,6 @@ export default function App() {
       });
   }, []);
 
-  const handleSelectModel = useCallback((model: string) => {
-    setSelectedModel(model);
-    if (typeof window !== 'undefined') {
-      try {
-        window.localStorage.setItem('simstudio_ai_model_v2', model);
-      } catch {
-        // ignore quota errors
-      }
-    }
-  }, []);
-
   const acceptFrames = useCallback((scene: Scene, frames: EngineFrame[], replace: boolean) => {
     setRooms(scene.rooms);
     setDevices(scene.devices);
@@ -284,7 +274,8 @@ export default function App() {
     const latest = samples.at(-1)!;
     setTickCount(latest.tick);
     setSimTimeSec(latest.simTimeSec);
-    setTelemetryHistory(prev => [...(replace ? [] : prev), ...samples].slice(-120));
+    // A live edit re-sends the current second; the newer sample replaces the old point.
+    setTelemetryHistory(prev => [...(replace ? [] : prev.filter(point => point.simTimeSec < samples[0].simTimeSec)), ...samples].slice(-120));
     setTraces(prev => [...frameTraces(frames), ...(replace ? [] : prev)].slice(0, 80));
   }, []);
 
@@ -295,7 +286,14 @@ export default function App() {
       if (error instanceof StudioApiError && error.status === 401) authenticate(null);
     },
   });
+
+  // The Vulkan picture is drawn from a run, so one is created as soon as that view is opened.
+  useEffect(() => {
+    if (activeModule === StudioModule.PHYSICS && engineMode === 'vulkan_pipeline' && physicsViewMode !== 'physics_2d'
+      && api && !readOnly && !simulation.run) void simulation.step(0);
+  }, [activeModule, engineMode, physicsViewMode, api, readOnly, simulation.run, simulation.step]);
   const { clear: clearSimulation, step: performStep } = simulation;
+  useMusicPlayer(devices, rooms, portals, backendUrl, session?.token);
 
   const handleResetSimulation = useCallback(() => {
     stateVersionRef.current += 1;
@@ -313,6 +311,21 @@ export default function App() {
     setTelemetryHistory(createInitialTelemetry());
     setTraces([]);
   }, [clearSimulation]);
+
+  useWorkspace({
+    api, account: session?.email, scene: stateRef.current.scene, readOnly,
+    restore: scene => {
+      handleResetSimulation();
+      if (!scene) return;
+      setRooms(scene.rooms);
+      setPortals(scene.portals);
+      setDevices(scene.devices);
+      setEnv(scene.environment);
+      setPipeline(scene.pipeline);
+      setProjectName(scene.name);
+      setSeed(scene.seed);
+    },
+  });
 
   const handleSaveAndProbeBackend = async (nextUrl: string) => {
     const clean = normalizeBackendUrl(nextUrl);
@@ -597,16 +610,6 @@ export default function App() {
     ]
   );
 
-  const handleTriggerPreAnswer = useCallback((question: string, answer: string) => {
-    const nowIso = new Date().toISOString();
-    const uid = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setAssistantMessages((prev) => [
-      ...prev,
-      { id: `msg-pre-u-${uid}`, role: 'user', content: question, timestamp: nowIso },
-      { id: `msg-pre-a-${uid}`, role: 'assistant', content: answer, timestamp: nowIso },
-    ]);
-  }, []);
-
   const handleCancelAssistantRequest = useCallback(() => {
     abortControllerRef.current?.abort();
   }, []);
@@ -697,19 +700,10 @@ export default function App() {
           setupRequired={connection.setupRequired ?? false}
           onChangeBackendUrl={handleSaveAndProbeBackend}
           onAuthenticated={authenticate}
-          onOpenSettings={(tab = 'appearance') => {
-            setSettingsTab(tab);
-            setSettingsOpen(true);
-          }}
+          onOpenSettings={() => setSettingsOpen(true)}
         />
         <SettingsModal
           isOpen={settingsOpen}
-          initialTab={settingsTab}
-          selectedModel={selectedModel}
-          allowedModels={
-            assistantStatus?.allowedModels ?? ASSISTANT_MODELS
-          }
-          onSelectModel={handleSelectModel}
           onClose={() => setSettingsOpen(false)}
         />
         <WaterDropOverlay />
@@ -724,40 +718,26 @@ export default function App() {
       <TopBar
         activeModule={activeModule}
         onSelectModule={setActiveModule}
-        isRunning={isRunning}
-        runDisabled={readOnly || !connection.connected}
-        onToggleRun={() => setIsRunning((r) => !r)}
       />
 
       <StudioToolbar
         projectName={projectName}
         simTimeSec={simTimeSec}
-        tickCount={tickCount}
         speedMultiplier={speedMultiplier}
         onChangeSpeed={setSpeedMultiplier}
-        onStepOnce={() => { void performStep(); }}
-        stepDisabled={readOnly || !connection.connected}
+        isRunning={isRunning}
+        onToggleRun={() => setIsRunning((r) => !r)}
+        runDisabled={readOnly || !connection.connected}
         onResetSimulation={handleResetSimulation}
         connection={connection}
         onOpenBackendSettings={() => setBackendModalOpen(true)}
-        onOpenSettings={() => {
-          setSettingsTab('appearance');
-          setSettingsOpen(true);
-        }}
+        onOpenSettings={() => setSettingsOpen(true)}
         assistantOpen={assistantOpen}
         onToggleAssistant={() => setAssistantOpen((o) => !o)}
         session={session}
         onOpenPipeline={() => { setIsRunning(false); setDialog('pipeline'); }}
         onOpenExperiments={() => { setIsRunning(false); setDialog('experiments'); }}
         onOpenAccount={() => setDialog('account')}
-        onSignOut={() => {
-          abortControllerRef.current?.abort();
-          setIsRunning(false);
-          setDialog(null);
-          void api?.logout().catch(() => undefined);
-          handleResetSimulation();
-          authenticate(null);
-        }}
       />
       {simulation.error && (
         <p role="alert" className="shrink-0 bg-rose-100 px-5 py-2 text-sm text-rose-900 dark:bg-rose-950 dark:text-rose-100">{simulation.error}</p>
@@ -781,12 +761,26 @@ export default function App() {
                 prev.filter((p) => p.roomId !== roomId && p.targetRoomId !== roomId)
               );
             }}
+            onMoveRoom={(roomId, x, y) => {
+              const room = stateRef.current.rooms.find((r) => r.id === roomId);
+              if (!room) return;
+              const dx = x - room.x;
+              const dy = y - room.y;
+              const shift = (value: number, by: number) => Math.round((value + by) * 1000) / 1000;
+              setRooms((prev) => prev.map((r) => (r.id === roomId ? { ...r, x, y } : r)));
+              // Device positions are absolute; portals are room-relative and follow by themselves.
+              setDevices((prev) =>
+                prev.map((d) =>
+                  d.roomId === roomId
+                    ? { ...d, x: shift(d.x, dx), y: shift(d.y, dy), live: undefined }
+                    : d
+                )
+              );
+            }}
             onAddPortal={(portal) => setPortals((prev) => [...prev, portal])}
             onAddDevice={(device) => setDevices((prev) => [...prev, device])}
             onUpdateDevice={(deviceId, patch) =>
-              setDevices((prev) =>
-                prev.map((d) => (d.id === deviceId ? { ...d, ...patch } : d))
-              )
+              setDevices((prev) => patchDevices(prev, deviceId, patch))
             }
             onDeleteDevice={(deviceId) =>
               setDevices((prev) => prev.filter((d) => d.id !== deviceId))
@@ -800,16 +794,12 @@ export default function App() {
             rooms={rooms}
             readOnly={readOnly}
             onUpdateDevice={(deviceId, patch) =>
-              setDevices((prev) =>
-                prev.map((d) => (d.id === deviceId ? { ...d, ...patch } : d))
-              )
+              setDevices((prev) => patchDevices(prev, deviceId, patch))
             }
             onDeleteDevice={(deviceId) =>
               setDevices((prev) => prev.filter((d) => d.id !== deviceId))
             }
-          >
-            {api && <MusicPlayer api={api} devices={devices} />}
-          </DevicesPanel>
+          />
         )}
 
         {activeModule === StudioModule.AUTOMATION && api && (
@@ -818,7 +808,6 @@ export default function App() {
             rooms={rooms}
             devices={devices}
             pipeline={pipeline}
-            traces={traces}
             onAddDevice={(device) => setDevices((prev) => [...prev, device])}
             onApplyPipeline={setPipeline}
           />
@@ -842,6 +831,10 @@ export default function App() {
             onChangeViewMode={setPhysicsViewMode}
             onUpdateEnv={(patch) => setEnv((prev) => ({ ...prev, ...patch }))}
             onUpdateVulkan={(patch) => setVulkanConfig((prev) => ({ ...prev, ...patch }))}
+            readOnly={readOnly}
+            onUpdateDevice={(deviceId, patch) =>
+              setDevices((prev) => patchDevices(prev, deviceId, patch))
+            }
           />
           </Suspense>
         )}
@@ -855,37 +848,18 @@ export default function App() {
           />
         )}
 
-        {!assistantOpen && (
-          <QuickChatDock
-            messages={assistantMessages}
-            aiEnabled={aiEnabled}
-            isStreaming={isAssistantStreaming}
-            onSendMessage={handleSendAssistantMessage}
-            onCancelRequest={handleCancelAssistantRequest}
-            onOpenFullPanel={() => setAssistantOpen(true)}
-            onApproveConfirmation={handleApproveConfirmation}
-            onRejectConfirmation={handleRejectConfirmation}
-          />
-        )}
       </main>
 
       <AssistantPanel
         isOpen={assistantOpen}
         onClose={() => setAssistantOpen(false)}
         aiEnabled={aiEnabled}
-        onToggleAiEnabled={() => setAiEnabled((v) => !v)}
-        selectedModel={selectedModel}
-        onSelectModel={handleSelectModel}
         serverStatus={assistantStatus}
         messages={assistantMessages}
         auditEntries={auditEntries}
         isStreaming={isAssistantStreaming}
-        isRunning={isRunning}
-        speedMultiplier={speedMultiplier}
-        plugins={plugins}
         canRollback={canRollback}
         onSendMessage={handleSendAssistantMessage}
-        onTriggerPreAnswer={handleTriggerPreAnswer}
         onCancelRequest={handleCancelAssistantRequest}
         onResetChat={() => {
           abortControllerRef.current?.abort();
@@ -910,26 +884,27 @@ export default function App() {
         />}
 
       {api && dialog === 'pipeline' && <PipelineDialog api={api} pipeline={pipeline}
-        devices={devices} readOnly={readOnly} onApply={setPipeline} onClose={() => setDialog(null)} />}
+        rooms={rooms} devices={devices} readOnly={readOnly} onApply={setPipeline} onClose={() => setDialog(null)} />}
       {api && dialog === 'experiments' && <ExperimentDialog api={api} currentRun={simulation.run?.id}
         readOnly={readOnly} onClose={() => setDialog(null)} onDisplay={(history, second, resume) => {
           simulation.display(history, second, resume);
           setActiveModule(StudioModule.PHYSICS);
           setPhysicsViewMode('three_3d');
         }} />}
-      {api && dialog === 'account' && <AccountDialog api={api} session={session} onSession={authenticate} onClose={() => setDialog(null)} />}
+      {api && dialog === 'account' && <AccountDialog api={api} session={session} onSession={authenticate} onClose={() => setDialog(null)}
+        onSignOut={() => {
+          abortControllerRef.current?.abort();
+          setIsRunning(false);
+          setDialog(null);
+          void api?.logout().catch(() => undefined);
+          handleResetSimulation();
+          authenticate(null);
+        }} />}
 
       <SettingsModal
         isOpen={settingsOpen}
-        initialTab={settingsTab}
-        selectedModel={selectedModel}
-        allowedModels={
-          assistantStatus?.allowedModels ?? ASSISTANT_MODELS
-        }
-        onSelectModel={handleSelectModel}
         onClose={() => setSettingsOpen(false)}
         api={api}
-        backendUrl={backendUrl}
       />
       </div>
       <WaterDropOverlay />

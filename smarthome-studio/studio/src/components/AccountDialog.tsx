@@ -10,10 +10,11 @@ interface AccountProps {
   session: UserSession;
   onSession: (session: UserSession) => void;
   onClose: () => void;
+  onSignOut: () => void;
 }
 
-export function AccountDialog({ api, session, onSession, onClose }: AccountProps) {
-  const { prefs } = usePreferences();
+export function AccountDialog({ api, session, onSession, onClose, onSignOut }: AccountProps) {
+  const { prefs, t } = usePreferences();
   const tr = prefs.language === 'tr';
   const [accounts, setAccounts] = useState<StudioAccount[]>([]);
   const [status, setStatus] = useState<{ error: boolean; text: string }>();
@@ -42,7 +43,10 @@ export function AccountDialog({ api, session, onSession, onClose }: AccountProps
 
   return (
     <StudioDialog title={tr ? 'Hesap yönetimi' : 'Account management'} onClose={onClose}>
-      <p className="mb-4 text-sm">{session.name} · {session.email} · {session.role}</p>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm">
+        <span>{session.name} · {session.email} · {session.role}</span>
+        <button type="button" className={actionStyle} onClick={onSignOut}>{t.toolbar.signOut}</button>
+      </div>
       <form className="grid gap-2 sm:grid-cols-2" onSubmit={event => void submit(event, async data => {
         const updated = await api.changePassword(String(data.get('current')), String(data.get('password')));
         onSession(updated);
