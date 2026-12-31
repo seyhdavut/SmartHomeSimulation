@@ -254,10 +254,6 @@ export function ExperimentDialog({ api, currentRun, readOnly, onDisplay, onClose
                 <li key={item.second + '-' + i}>{event.second} s · {event.category} · {event.message}</li>))}
             </ol>
           </details>
-          <details className="mt-2 text-sm">
-            <summary>{tr ? 'Kaydedilmiş deney girdileri' : 'Recorded experiment inputs'}</summary>
-            <pre className="max-h-48 overflow-auto text-xs">{JSON.stringify(history.definition, null, 2)}</pre>
-          </details>
         </>
       )}
       {error && <p role="alert" className="mt-3 text-sm text-rose-600 dark:text-rose-300">{error}</p>}

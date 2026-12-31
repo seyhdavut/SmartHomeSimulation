@@ -1,17 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  BookOpen,
   Bot,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   History,
   Play,
-  Power,
   Send,
   ShieldAlert,
-  ShieldCheck,
   Sparkles,
   Square,
   Trash2,
@@ -34,19 +29,12 @@ interface AssistantPanelProps {
   isOpen: boolean;
   onClose: () => void;
   aiEnabled: boolean;
-  onToggleAiEnabled: () => void;
-  selectedModel: string;
-  onSelectModel: (model: string) => void;
   serverStatus: AssistantStatusResponse | null;
   messages: ChatMessage[];
   auditEntries: AuditLogEntry[];
   isStreaming: boolean;
-  isRunning: boolean;
-  speedMultiplier: number;
-  plugins: JavaPlugin[];
   canRollback: boolean;
   onSendMessage: (text: string) => void;
-  onTriggerPreAnswer: (question: string, answer: string) => void;
   onCancelRequest: () => void;
   onResetChat: () => void;
   onClearAuditLog: () => void;
@@ -76,19 +64,12 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
   isOpen,
   onClose,
   aiEnabled,
-  onToggleAiEnabled,
-  selectedModel,
-  onSelectModel,
   serverStatus,
   messages,
   auditEntries,
   isStreaming,
-  isRunning,
-  speedMultiplier,
-  plugins,
   canRollback,
   onSendMessage,
-  onTriggerPreAnswer,
   onCancelRequest,
   onResetChat,
   onClearAuditLog,
@@ -98,7 +79,6 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
 }) => {
   const { t, themeSpec } = usePreferences();
   const [activeTab, setActiveTab] = useState<'chat' | 'audit'>('chat');
-  const [rulesExpanded, setRulesExpanded] = useState(false);
   const [input, setInput] = useState('');
   const feedEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -110,8 +90,6 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
 
   if (!isOpen) return null;
 
-  const activePluginCount = plugins.filter((p) => p.enabled).length;
-  const allowedModels = serverStatus?.allowedModels ?? ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
   const keyConfigured = serverStatus?.configured ?? false;
 
   const riskBadge = (level: RiskLevel): { label: string; cls: string } => {
@@ -174,7 +152,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
             <h2 className="text-xs font-semibold truncate">
               {t.assistant.title}
             </h2>
-            <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
               {!aiEnabled
                 ? t.assistant.statusDisabled
                 : keyConfigured
@@ -185,19 +163,6 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={onToggleAiEnabled}
-            aria-pressed={aiEnabled}
-            aria-label={aiEnabled ? t.assistant.statusDisabled : t.assistant.statusConnected}
-            className={`p-1.5 rounded-md border transition-colors ${
-              aiEnabled
-                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25'
-                : 'border-slate-300 dark:border-slate-700 bg-slate-200 dark:bg-slate-900/80 text-slate-500 dark:text-slate-400'
-            }`}
-          >
-            <Power className="w-3.5 h-3.5" />
-          </button>
 
           <button
             type="button"
@@ -219,44 +184,15 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
         </div>
       </div>
 
-      {/* Live System Context & Model Summary Bar */}
-      <div className="studio-glass-card px-4 py-2 border-b flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 text-[11px] font-mono shrink-0">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 tabular-nums min-w-0">
-          <span className={`whitespace-nowrap ${isRunning ? 'text-emerald-600 dark:text-emerald-300' : 'text-amber-600 dark:text-amber-300'}`}>
-            {isRunning ? t.assistant.simRunning : t.assistant.simPaused}
-          </span>
-          <span className={`${themeSpec.accentTextClass} whitespace-nowrap`}>{speedMultiplier}x</span>
-          <span className="text-fuchsia-600 dark:text-fuchsia-300 whitespace-nowrap">
-            {activePluginCount}/{plugins.length} {t.assistant.pluginsSuffix}
-          </span>
+      {canRollback && (
+        <div className="px-4 py-1.5 border-b border-slate-300/70 dark:border-white/10 flex justify-end text-xs shrink-0">
+          <button type="button" onClick={onUndoLastAction}
+            className={`flex items-center gap-1 px-2 py-0.5 rounded border ${themeSpec.chipActiveClass}`}>
+            <Undo2 className="w-3 h-3" />
+            <span>{t.assistant.undo}</span>
+          </button>
         </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          {canRollback && (
-            <button
-              type="button"
-              onClick={onUndoLastAction}
-              className={`flex items-center gap-1 px-2 py-0.5 rounded border transition-colors ${themeSpec.chipActiveClass}`}
-            >
-              <Undo2 className="w-3 h-3" />
-              <span>{t.assistant.undo}</span>
-            </button>
-          )}
-          <select
-            aria-label="Gemini model"
-            value={selectedModel}
-            onChange={(e) => onSelectModel(e.target.value)}
-            disabled={!aiEnabled || isStreaming}
-            className="px-1.5 py-0.5 rounded bg-white dark:bg-[#070B14] border border-slate-300 dark:border-white/20 text-[10px] font-mono text-slate-900 dark:text-slate-100 focus:outline-none disabled:opacity-50"
-          >
-            {allowedModels.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      )}
 
       {/* Panel Tabs */}
       <div
@@ -307,63 +243,10 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
               </div>
             )}
 
-            {/* Deterministic Chatbot Rules Accordion */}
-            <div className="studio-glass-card rounded-xl border overflow-hidden">
-              <button
-                type="button"
-                data-testid="assistant-rules-toggle"
-                onClick={() => setRulesExpanded((v) => !v)}
-                className="w-full px-3 py-2 flex items-center justify-between gap-2 text-xs font-semibold hover:brightness-110 transition-all"
-              >
-                <span className={`flex items-center gap-1.5 ${themeSpec.accentTextClass}`}>
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  {t.assistant.rulesHeading}
-                </span>
-                {rulesExpanded ? (
-                  <ChevronUp className="w-3.5 h-3.5 text-slate-500" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
-                )}
-              </button>
-              {rulesExpanded && (
-                <div
-                  data-testid="assistant-rules-body"
-                  className="px-3 pb-3 pt-1 border-t border-slate-300/60 dark:border-white/10 space-y-1.5 text-[11px] text-slate-700 dark:text-slate-300"
-                >
-                  <div>• {t.assistant.rulesSummary.l0}</div>
-                  <div>• {t.assistant.rulesSummary.l1}</div>
-                  <div>• {t.assistant.rulesSummary.l2}</div>
-                  <div>• {t.assistant.rulesSummary.l3}</div>
-                </div>
-              )}
-            </div>
-
             {messages.length === 0 && (
               <div className="space-y-3">
                 <div className="studio-glass-card p-3 rounded-xl border text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
                   {t.assistant.welcomeIntro}
-                </div>
-
-                {/* Clickable Instant Offline Pre-Answers */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    <BookOpen className="w-3.5 h-3.5" />
-                    <span>{t.assistant.preAnswersHeading}</span>
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    {t.assistant.preAnswers.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        data-testid={`pre-answer-${item.id}`}
-                        onClick={() => onTriggerPreAnswer(item.question, item.answer)}
-                        className="studio-glass-card text-left px-3 py-2 rounded-lg border hover:brightness-110 text-xs transition-all flex items-center justify-between gap-2"
-                      >
-                        <span>{item.question}</span>
-                        <BookOpen className={`w-3 h-3 shrink-0 ${themeSpec.accentTextClass}`} />
-                      </button>
-                    ))}
-                  </div>
                 </div>
 
                 <div className="space-y-1.5">
@@ -432,21 +315,15 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                               <ActionStatusBadge status={act.status} />
                               <span className="truncate">{act.title}</span>
                             </div>
-                            <span className={`px-1.5 py-0.5 rounded border text-[10px] font-mono shrink-0 ${badge.cls}`}>
+                            <span className={`px-1.5 py-0.5 rounded border text-[11px] font-mono shrink-0 ${badge.cls}`}>
                               {badge.label}
                             </span>
                           </div>
 
-                          {Object.keys(act.args).length > 0 && (
-                            <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400 break-all">
-                              {JSON.stringify(act.args)}
-                            </div>
-                          )}
-
                           <div className="text-slate-700 dark:text-slate-300">{act.message}</div>
 
                           {act.warnings && act.warnings.length > 0 && (
-                            <div className="text-amber-600 dark:text-amber-300 text-[10px]">
+                            <div className="text-amber-600 dark:text-amber-300 text-[11px]">
                               {act.warnings.join(' ')}
                             </div>
                           )}
@@ -506,7 +383,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                   type="button"
                   disabled={!aiEnabled || isStreaming}
                   onClick={() => onSendMessage(cmd)}
-                  className="studio-glass-card px-2 py-1 rounded border text-[10px] whitespace-nowrap shrink-0 disabled:opacity-40 hover:brightness-110"
+                  className="studio-glass-card px-2 py-1 rounded border text-[11px] whitespace-nowrap shrink-0 disabled:opacity-40 hover:brightness-110"
                 >
                   {cmd}
                 </button>
@@ -586,7 +463,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                       {entry.functionName}
                     </span>
                     <span
-                      className={`px-1.5 py-0.5 rounded font-mono text-[10px] ${
+                      className={`px-1.5 py-0.5 rounded font-mono text-[11px] ${
                         entry.executionResult === 'success' || entry.executionResult === 'rolled_back'
                           ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                           : entry.executionResult === 'pending'
@@ -597,20 +474,20 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                       {entry.executionResult}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+                  <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-mono">
                     <span>
                       perm={entry.permissionResult} · conf={entry.confirmationStatus}
                     </span>
                     <span>{new Date(entry.timestamp).toLocaleTimeString()}</span>
                   </div>
                   {Object.keys(entry.validatedParams).length > 0 && (
-                    <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400 break-all">
+                    <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 break-all">
                       {JSON.stringify(entry.validatedParams)}
                     </div>
                   )}
-                  {entry.error && <div className="text-rose-600 dark:text-rose-300 text-[10px]">{entry.error}</div>}
+                  {entry.error && <div className="text-rose-600 dark:text-rose-300 text-[11px]">{entry.error}</div>}
                   {entry.rollbackInfo && (
-                    <div className="text-sky-600 dark:text-sky-300 text-[10px]">{entry.rollbackInfo}</div>
+                    <div className="text-sky-600 dark:text-sky-300 text-[11px]">{entry.rollbackInfo}</div>
                   )}
                 </div>
               ))

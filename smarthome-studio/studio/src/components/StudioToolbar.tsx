@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bot, StepForward, RotateCcw, Server, LogOut, SlidersHorizontal } from 'lucide-react';
+import { Bot, StepForward, Pause, RotateCcw, Server, User, SlidersHorizontal } from 'lucide-react';
 import { usePreferences } from '../context/PreferencesContext';
 import { BackendConnectionState, UserSession } from '../types/studio';
 import { formatSimTime } from '../engine/validation';
@@ -7,11 +7,11 @@ import { formatSimTime } from '../engine/validation';
 interface StudioToolbarProps {
   projectName: string;
   simTimeSec: number;
-  tickCount: number;
   speedMultiplier: number;
   onChangeSpeed: (speed: number) => void;
-  onStepOnce: () => void;
-  stepDisabled: boolean;
+  isRunning: boolean;
+  onToggleRun: () => void;
+  runDisabled: boolean;
   onResetSimulation: () => void;
   connection: BackendConnectionState;
   onOpenBackendSettings: () => void;
@@ -19,7 +19,6 @@ interface StudioToolbarProps {
   assistantOpen: boolean;
   onToggleAssistant: () => void;
   session: UserSession;
-  onSignOut: () => void;
   onOpenPipeline: () => void;
   onOpenExperiments: () => void;
   onOpenAccount: () => void;
@@ -28,11 +27,11 @@ interface StudioToolbarProps {
 export const StudioToolbar: React.FC<StudioToolbarProps> = ({
   projectName,
   simTimeSec,
-  tickCount,
   speedMultiplier,
   onChangeSpeed,
-  onStepOnce,
-  stepDisabled,
+  isRunning,
+  onToggleRun,
+  runDisabled,
   onResetSimulation,
   connection,
   onOpenBackendSettings,
@@ -40,7 +39,6 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
   assistantOpen,
   onToggleAssistant,
   session,
-  onSignOut,
   onOpenPipeline,
   onOpenExperiments,
   onOpenAccount,
@@ -49,7 +47,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
   const tr = prefs.language === 'tr';
 
   return (
-    <div className="studio-glass-panel h-11 px-6 border-b flex items-center justify-between gap-4 text-xs shrink-0 overflow-x-auto text-slate-800 dark:text-slate-100">
+    <div className="studio-glass-panel h-11 px-4 border-b flex items-center justify-between gap-3 text-xs shrink-0 overflow-x-auto text-slate-800 dark:text-slate-100">
       <div className="flex items-center gap-3 whitespace-nowrap shrink-0">
         <span className="font-medium">{projectName}</span>
         <span className="opacity-40" aria-hidden="true">
@@ -57,12 +55,6 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
         </span>
         <span className={`font-mono tabular-nums ${themeSpec.accentTextClass}`} data-testid="sim-clock">
           {t.toolbar.simTime} {formatSimTime(simTimeSec)}
-        </span>
-        <span className="opacity-40" aria-hidden="true">
-          ·
-        </span>
-        <span className="font-mono tabular-nums text-fuchsia-600 dark:text-fuchsia-300" data-testid="sim-tick">
-          {t.toolbar.tick} {tickCount}
         </span>
       </div>
 
@@ -87,18 +79,25 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
 
         <button
           type="button"
-          onClick={onStepOnce}
-          disabled={stepDisabled}
+          data-testid="toggle-run-btn"
+          onClick={onToggleRun}
+          disabled={runDisabled && !isRunning}
+          aria-pressed={isRunning}
           className="studio-glass-card flex items-center gap-1.5 px-2.5 py-1 border rounded-md hover:brightness-110 transition-all whitespace-nowrap shrink-0 disabled:opacity-50"
-          title={t.toolbar.stepTitle}
+          title={isRunning ? t.nav.pauseSimulation : t.nav.runSimulation}
         >
-          <StepForward className={`w-3.5 h-3.5 ${themeSpec.accentTextClass}`} />
-          <span>{t.toolbar.step}</span>
+          {isRunning ? <Pause className={`w-3.5 h-3.5 ${themeSpec.accentTextClass}`} />
+            : <StepForward className={`w-3.5 h-3.5 ${themeSpec.accentTextClass}`} />}
+          <span>{isRunning ? (tr ? 'Duraklat' : 'Pause') : t.toolbar.step}</span>
         </button>
 
         <button
           type="button"
-          onClick={onResetSimulation}
+          onClick={() => {
+            if (window.confirm(tr
+              ? 'Tüm oda, cihaz ve pipeline değişiklikleri silinip örnek projeye dönülecek. Emin misiniz?'
+              : 'All room, device and pipeline changes will be replaced by the sample project. Continue?')) onResetSimulation();
+          }}
           className="studio-glass-card flex items-center gap-1.5 px-2.5 py-1 border rounded-md hover:brightness-110 transition-all whitespace-nowrap shrink-0"
           title={t.toolbar.resetTitle}
         >
@@ -108,23 +107,19 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
 
         <span className="h-4 w-px bg-slate-300 dark:bg-white/15 shrink-0" aria-hidden="true" />
 
-        <button
+        {!connection.connected && <button
           type="button"
           onClick={onOpenBackendSettings}
           className="studio-glass-card flex items-center gap-1.5 px-2.5 py-1 border rounded-md hover:brightness-110 transition-all whitespace-nowrap shrink-0"
         >
           <Server className={`w-3.5 h-3.5 ${themeSpec.accentTextClass}`} />
-          <span>{connection.connected ? t.toolbar.javaConnected : (tr ? 'Java çevrimdışı' : 'Java offline')}</span>
-        </button>
+          <span>{tr ? 'Java çevrimdışı' : 'Java offline'}</span>
+        </button>}
 
         <button type="button" className="studio-glass-card rounded-md border px-2.5 py-1" onClick={onOpenPipeline}>Pipeline</button>
         <button type="button" className="studio-glass-card rounded-md border px-2.5 py-1" onClick={onOpenExperiments}>
           {tr ? 'Deneyler' : 'Experiments'}
         </button>
-        <button type="button" className="studio-glass-card rounded-md border px-2.5 py-1" onClick={onOpenAccount}>
-          {tr ? 'Hesap' : 'Account'}
-        </button>
-
         <button
           type="button"
           onClick={onToggleAssistant}
@@ -151,18 +146,10 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
           <span>{t.toolbar.settings}</span>
         </button>
 
-        <span className="text-slate-600 dark:text-slate-300 hidden xl:inline whitespace-nowrap shrink-0">
-          {session.name}
-        </span>
-
-        <button
-          type="button"
-          onClick={onSignOut}
-          aria-label={t.toolbar.signOut}
-          className="flex items-center gap-1 px-2 py-1 text-slate-600 dark:text-slate-400 hover:text-rose-500 dark:hover:text-fuchsia-300 transition-colors whitespace-nowrap shrink-0"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">{t.toolbar.signOut}</span>
+        <button type="button" className="studio-glass-card flex items-center gap-1.5 rounded-md border px-2.5 py-1 whitespace-nowrap shrink-0"
+          onClick={onOpenAccount} title={session.name}>
+          <User className={`w-3.5 h-3.5 ${themeSpec.accentTextClass}`} />
+          <span>{tr ? 'Hesap' : 'Account'}</span>
         </button>
       </div>
     </div>

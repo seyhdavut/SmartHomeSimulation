@@ -254,7 +254,6 @@ export const BenchmarkSuite: React.FC<BenchmarkSuiteProps> = ({
                   <th className="py-3 px-4 text-right">{t.benchmarks.columns.energy}</th>
                   <th className="py-3 px-4 text-right">{t.benchmarks.columns.comfortDrift}</th>
                   <th className="py-3 px-4 text-right">{t.benchmarks.columns.peakLoad}</th>
-                  <th className="py-3 px-4 text-right">{t.benchmarks.columns.tickTime}</th>
                   <th className="py-3 px-4 text-right">{t.benchmarks.columns.settling}</th>
                   <th className="py-3 px-4 text-right">{t.benchmarks.columns.oscillation}</th>
                 </tr>
@@ -262,7 +261,7 @@ export const BenchmarkSuite: React.FC<BenchmarkSuiteProps> = ({
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800/70 text-xs">
                 {results.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-10 text-center text-slate-600 dark:text-slate-400">
+                    <td colSpan={6} className="py-10 text-center text-slate-600 dark:text-slate-400">
                       {t.benchmarks.empty}
                     </td>
                   </tr>
@@ -285,9 +284,6 @@ export const BenchmarkSuite: React.FC<BenchmarkSuiteProps> = ({
                       </td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums">
                         {res.peakDemandKw.toFixed(2)}
-                      </td>
-                      <td className={`py-3 px-4 text-right font-mono tabular-nums ${themeSpec.accentTextClass}`}>
-                        {res.avgExecTimeUs.toFixed(1)}
                       </td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums">
                         {res.settlingTimeMin.toFixed(1)}
@@ -376,7 +372,7 @@ export const BenchmarkSuite: React.FC<BenchmarkSuiteProps> = ({
                         y={y + 3}
                         textAnchor="end"
                         fill={themeSpec.isLight ? '#475569' : '#64748B'}
-                        fontSize="10"
+                        fontSize="11"
                         fontFamily="JetBrains Mono, monospace"
                       >
                         {val > 0 ? `+${val}°` : `${val}°`}

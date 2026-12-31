@@ -5,9 +5,6 @@ import { StudioModule } from '../types/studio';
 interface TopBarProps {
   activeModule: StudioModule;
   onSelectModule: (mod: StudioModule) => void;
-  isRunning: boolean;
-  onToggleRun: () => void;
-  runDisabled: boolean;
 }
 
 const MODULE_ORDER: StudioModule[] = [
@@ -21,9 +18,6 @@ const MODULE_ORDER: StudioModule[] = [
 export const TopBar: React.FC<TopBarProps> = ({
   activeModule,
   onSelectModule,
-  isRunning,
-  onToggleRun,
-  runDisabled,
 }) => {
   const { t, themeSpec } = usePreferences();
 
@@ -59,22 +53,6 @@ export const TopBar: React.FC<TopBarProps> = ({
         })}
       </nav>
 
-      {/* Zone 3: 1 primary CTA */}
-      <div className="shrink-0">
-        <button
-          type="button"
-          data-testid="toggle-run-btn"
-          onClick={onToggleRun}
-          disabled={runDisabled && !isRunning}
-          className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 ${
-            isRunning
-              ? 'bg-fuchsia-500 hover:bg-fuchsia-400 text-slate-950 shadow-[0_0_18px_rgba(232,121,249,0.45)]'
-              : themeSpec.primaryBtnClass
-          }`}
-        >
-          {isRunning ? t.nav.pauseSimulation : t.nav.runSimulation}
-        </button>
-      </div>
     </header>
   );
 };

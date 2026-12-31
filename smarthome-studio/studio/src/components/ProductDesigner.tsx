@@ -5,7 +5,7 @@ import { usePreferences } from '../context/PreferencesContext';
 import { type AlgorithmOption, type AlgorithmParamSchema, type ProductModel, ProductSchema } from '../domain/experiment';
 import type { Pipeline } from '../domain/experiment';
 import { clampDeviceToRoom, findContainingRoom } from '../engine/validation';
-import { DeviceCategory, type ExecutionTraceEntry, type Room, type VirtualDevice } from '../types/studio';
+import { DeviceCategory, type Room, type VirtualDevice } from '../types/studio';
 import { applyProductModel, ProductModelForm, VACUUM_MODEL } from './ProductModelEditor';
 import { actionStyle, inputStyle } from './StudioDialog';
 
@@ -43,12 +43,11 @@ function defaultParameters(option: AlgorithmOption): Record<string, number> {
   return out;
 }
 
-export function ProductDesigner({ api, rooms, devices, pipeline, traces, onAddDevice, onApplyPipeline }: {
+export function ProductDesigner({ api, rooms, devices, pipeline, onAddDevice, onApplyPipeline }: {
   api: StudioApi;
   rooms: Room[];
   devices: VirtualDevice[];
   pipeline: Pipeline;
-  traces: ExecutionTraceEntry[];
   onAddDevice: (device: VirtualDevice) => void;
   onApplyPipeline: (pipeline: Pipeline) => void;
 }) {
@@ -264,26 +263,6 @@ export function ProductDesigner({ api, rooms, devices, pipeline, traces, onAddDe
         {status && <p className="text-sm text-emerald-600 dark:text-emerald-300">{status}</p>}
       </div>
 
-      <aside className="studio-glass-panel w-full lg:w-80 border-t lg:border-t-0 lg:border-l p-4 flex flex-col gap-2 overflow-y-auto shrink-0">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
-          {tr ? 'Çalışma izi' : 'Execution trace'}
-        </h3>
-        {traces.length === 0 ? (
-          <p className="text-xs text-slate-500">{tr ? 'Henüz olay yok.' : 'No events yet.'}</p>
-        ) : (
-          traces.slice(0, 25).map(entry => (
-            <div key={entry.id} className="text-[11px] border-b border-slate-200 dark:border-slate-800/70 pb-1.5 last:border-b-0">
-              <div className="flex items-center justify-between font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                <span>{entry.simTimeLabel} · {entry.pluginClass}</span>
-                <span>{entry.execTimeUs} µs</span>
-              </div>
-              <div className={entry.severity === 'fault' ? 'text-rose-600 dark:text-rose-300' : entry.severity === 'warn' ? 'text-amber-600 dark:text-amber-300' : ''}>
-                [{entry.roomName}] {entry.action}
-              </div>
-            </div>
-          ))
-        )}
-      </aside>
     </div>
   );
 }

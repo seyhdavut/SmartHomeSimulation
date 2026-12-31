@@ -2,24 +2,31 @@ import React, { useMemo, useState } from 'react';
 import { Search, Trash2, Power, AlertTriangle } from 'lucide-react';
 import { usePreferences } from '../context/PreferencesContext';
 import { DEVICE_CATALOG_META } from '../data/seedProject';
-import { DeviceCategory, Room, VirtualDevice } from '../types/studio';
+import { DeviceCategory, DeviceType, Room, VirtualDevice } from '../types/studio';
 import { ProductModelEditor } from './ProductModelEditor';
+import { isSpeaker } from '../domain/audioLink';
+import { isPlaying } from '../hooks/useMusicPlayer';
 
 interface DevicesPanelProps {
   devices: VirtualDevice[];
   rooms: Room[];
   onUpdateDevice: (deviceId: string, patch: Partial<VirtualDevice>) => void;
   onDeleteDevice: (deviceId: string) => void;
-  children?: React.ReactNode;
   readOnly?: boolean;
 }
+
+const isAudio = (device: VirtualDevice) => device.model
+  ? device.model.kind === 'SMART_SPEAKER' || device.model.kind === 'MUSIC_SYSTEM'
+  : device.type === DeviceType.SMART_SPEAKER || device.type === DeviceType.MUSIC_SYSTEM;
+
+/** Engine state wins; before the first frame the requested state is shown. */
+const playing = (device: VirtualDevice) => (device.audioCommand ?? device.audio) === 'play';
 
 export const DevicesPanel: React.FC<DevicesPanelProps> = ({
   devices,
   rooms,
   onUpdateDevice,
   onDeleteDevice,
-  children,
   readOnly,
 }) => {
   const { prefs, t, themeSpec } = usePreferences();
@@ -45,51 +52,12 @@ export const DevicesPanel: React.FC<DevicesPanelProps> = ({
     });
   }, [devices, categoryFilter, roomFilter, searchQuery, t.devices.catalog]);
 
-  const totalLoadWatts = devices.reduce((sum, device) => sum + device.powerWatts, 0);
-  const faultCount = devices.filter(device => device.failed || device.faultInjected !== 'none').length;
-
   return (
     <div
       data-module="devices"
       className="flex-1 overflow-y-auto p-6 bg-transparent text-slate-900 dark:text-slate-100"
     >
       <div className="max-w-7xl mx-auto space-y-6">
-        {/* Header & summary */}
-        <div className="studio-glass-panel border rounded-xl flex flex-col sm:flex-row sm:items-end justify-between gap-4 p-5 shadow-lg">
-          <div>
-            <h1 className={`text-xl font-semibold ${themeSpec.accentTextClass}`}>
-              {t.devices.title}
-            </h1>
-            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
-              {t.devices.subtitle}
-            </p>
-          </div>
-          <div className="flex items-center gap-6 text-xs font-mono tabular-nums">
-            <div>
-              <span className="text-slate-600 dark:text-slate-400 block">{t.devices.activeDevices}</span>
-              <span className="text-base font-semibold text-emerald-600 dark:text-emerald-300">
-                {devices.filter((d) => d.enabled).length} / {devices.length}
-              </span>
-            </div>
-            <div>
-              <span className="text-slate-600 dark:text-slate-400 block">{t.devices.aggregateLoad}</span>
-              <span className={`text-base font-semibold ${themeSpec.accentTextClass}`}>
-                {(totalLoadWatts / 1000).toFixed(2)} kW
-              </span>
-            </div>
-            <div>
-              <span className="text-slate-600 dark:text-slate-400 block">{t.devices.activeFaults}</span>
-              <span
-                className={`text-base font-semibold ${
-                  faultCount > 0 ? 'text-rose-500 dark:text-rose-400' : 'text-fuchsia-600 dark:text-fuchsia-300'
-                }`}
-              >
-                {faultCount}
-              </span>
-            </div>
-          </div>
-        </div>
-
         {/* Filter bar */}
         <div className="studio-glass-panel border rounded-xl flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 p-3">
           <div className="flex items-center gap-2 flex-1">
@@ -154,7 +122,7 @@ export const DevicesPanel: React.FC<DevicesPanelProps> = ({
                 <th className="py-3 px-4">{tr ? 'Bağlantı' : 'Connection'}</th>
                 <th className="py-3 px-4 text-right">{t.devices.columns.telemetry}</th>
                 <th className="py-3 px-4 text-right">{t.devices.columns.power}</th>
-                <th className="py-3 px-4 text-right">{t.devices.columns.rate}</th>
+                <th className="py-3 px-4 text-right">{tr ? 'Gecikme (s)' : 'Delay (s)'}</th>
                 <th className="py-3 px-4">{t.devices.columns.faultSimulation}</th>
                 <th className="py-3 px-4 text-right">{t.devices.columns.actions}</th>
               </tr>
@@ -194,9 +162,6 @@ export const DevicesPanel: React.FC<DevicesPanelProps> = ({
                           ? (
                             <>
                               {dev.measurement.value.toFixed(2)} {dev.measurement.unit}
-                              <span className="block text-[10px] text-slate-500">
-                                {dev.measurement.measuredAt.toFixed(2)} s → {dev.measurement.arrivedAt.toFixed(2)} s
-                              </span>
                             </>
                           )
                           : '—'}
@@ -207,9 +172,6 @@ export const DevicesPanel: React.FC<DevicesPanelProps> = ({
                       <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
                         {dev.category === DeviceCategory.SENSOR && (
                           <>
-                            {dev.samplingRateHz} Hz
-                            <label className="mt-1 flex items-center justify-end gap-1 whitespace-nowrap">
-                              {tr ? 'Gecikme (s)' : 'Delay (s)'}
                               <input type="number" min={0} max={60} step={.1} disabled={readOnly}
                                 aria-label={(tr ? 'Gecikme' : 'Sensor delay') + ': ' + dev.name}
                                 className="w-16 rounded border border-slate-400/50 bg-transparent px-1"
@@ -217,26 +179,25 @@ export const DevicesPanel: React.FC<DevicesPanelProps> = ({
                                   const delay = event.target.valueAsNumber;
                                   if (Number.isFinite(delay)) onUpdateDevice(dev.id, { measurementDelaySec: Math.min(60, Math.max(0, delay)) });
                                 }} />
-                            </label>
                           </>
                         )}
                       </td>
                       <td className="py-2.5 px-4">
                         <div className="flex items-center gap-2">
-                          {dev.faultInjected !== 'none' && (
+                          {(dev.failed || dev.faultInjected !== 'none') && (
                             <AlertTriangle className="w-3.5 h-3.5 text-rose-500 shrink-0" aria-hidden="true" />
                           )}
                           <select
                             aria-label={`${t.devices.columns.faultSimulation}: ${dev.name}`}
-                            value={dev.faultInjected}
+                            value={dev.failed ? 'failed' : dev.faultInjected}
                             disabled={readOnly}
                             onChange={(e) =>
-                              onUpdateDevice(dev.id, {
-                                faultInjected: e.target.value as VirtualDevice['faultInjected'],
-                              })
+                              onUpdateDevice(dev.id, e.target.value === 'failed'
+                                ? { failed: true, faultInjected: 'none' }
+                                : { failed: false, faultInjected: e.target.value as VirtualDevice['faultInjected'] })
                             }
                             className={`px-2 py-1 rounded border text-xs bg-white dark:bg-[#0B0F17] ${
-                              dev.faultInjected === 'none'
+                              !dev.failed && dev.faultInjected === 'none'
                                 ? 'border-slate-300 dark:border-slate-700'
                                 : 'border-rose-500 text-rose-600 dark:text-rose-300'
                             }`}
@@ -245,21 +206,33 @@ export const DevicesPanel: React.FC<DevicesPanelProps> = ({
                             <option value="sensor_drift">{t.devices.faultShort.sensor_drift}</option>
                             <option value="stuck_valve">{t.devices.faultShort.stuck_valve}</option>
                             <option value="packet_loss">{t.devices.faultShort.packet_loss}</option>
+                            <option value="failed">{tr ? 'Arızalı' : 'Failed'}</option>
                           </select>
                         </div>
-                        <label className="mt-1 inline-flex items-center gap-2">
-                          <input type="checkbox" checked={dev.failed === true} disabled={readOnly}
-                            aria-label={(tr ? 'Arızalı' : 'Failed') + ': ' + dev.name}
-                            onChange={event => onUpdateDevice(dev.id, { failed: event.target.checked })} />
-                          {tr ? 'Arızalı' : 'Failed'}
-                        </label>
                       </td>
                       <td className="py-2.5 px-4 text-right">
                         <div className="inline-flex items-center gap-2">
+                          {isAudio(dev) && (
+                            <>
+                              <span className={`rounded border px-1.5 py-0.5 text-[11px] whitespace-nowrap ${
+                                isPlaying(dev) ? 'border-emerald-500/50 text-emerald-700 dark:text-emerald-300' : 'border-slate-400/50'
+                              }`}>
+                                {isPlaying(dev) ? (tr ? 'Çalıyor' : 'Playing') : (tr ? 'Duraklatıldı' : 'Paused')}
+                              </span>
+                              {!readOnly && !isSpeaker(dev) && (
+                                <button type="button" className="rounded border px-1.5 py-1 whitespace-nowrap"
+                                  aria-label={(playing(dev) ? (tr ? 'Duraklat' : 'Pause') : (tr ? 'Oynat' : 'Play')) + ': ' + dev.name}
+                                  onClick={() => onUpdateDevice(dev.id, playing(dev) ? { audio: 'pause', audioCommand: 'pause' }
+                                    : { audio: 'play', audioCommand: 'play', enabled: true })}>
+                                  {playing(dev) ? (tr ? 'Duraklat' : 'Pause') : (tr ? 'Oynat' : 'Play')}
+                                </button>
+                              )}
+                            </>
+                          )}
                           {dev.category === DeviceCategory.ACTUATOR && !readOnly && (
                             <button type="button" className="rounded border px-1.5 py-1"
                               aria-label={(tr ? 'Ürün modeli' : 'Product model') + ': ' + dev.name}
-                              onClick={() => setEditingId(dev.id)}>{tr ? 'Model' : 'Model'}</button>
+                              onClick={() => setEditingId(dev.id)}>Model</button>
                           )}
                           <button
                             type="button"
@@ -293,7 +266,6 @@ export const DevicesPanel: React.FC<DevicesPanelProps> = ({
             </tbody>
           </table>
         </div>
-        {children}
       </div>
       {editing && <ProductModelEditor key={editing.id} device={editing} onClose={() => setEditingId(null)}
         onUpdate={patch => onUpdateDevice(editing.id, patch)} />}
