@@ -41,7 +41,7 @@ test('Java, SQLite and HTTP cover rule chaining, delayed sampling, replay, auth 
     app.use(express.json());
     app.use('/api', studioRoutes({ db, engine, plugins, databasePath: file,
       vulkanReport: join(motor, 'build/web/vulkan-report.json'), vulkanPreview: new VulkanPreview(motor), musicDirectory,
-      renderModeFile: join(dir, 'render-mode.json'), restart: () => {},
+      renderModeFile: join(dir, 'render-mode.json'),
     }).router);
     const handleError: ErrorRequestHandler = (error, _req, res, _next) => {
       res.status(error instanceof ApiError ? error.status : 500).json({ message: String(error.message) });
@@ -89,13 +89,23 @@ test('Java, SQLite and HTTP cover rule chaining, delayed sampling, replay, auth 
     email: 'admin@example.test', password: 'initial-dev-admin-only', name: 'API QA',
   });
   assert.equal(admin.role, 'admin');
-  await request('/auth/signup', 403, { email: 'other@example.test', password: 'initial-dev-admin-only', name: 'Other' });
+  const other = { email: 'other@example.test', password: 'initial-dev-admin-only', name: 'Other' };
+    assert.equal((await request<UserSession>('/auth/signup', 201, other)).role, 'engineer');
+    await request('/auth/signup', 409, other);
   const guest = { email: 'viewer@example.test', name: 'Read Only', role: 'viewer', password: 'initial-viewer-only' };
   await request('/users', 201, guest, admin.token);
   const viewer = await request<UserSession>('/auth/signin', 200, guest);
   await request('/runs', 401);
   await request('/users', 403, undefined, viewer.token);
   await request('/runs', 403, fixtures, viewer.token);
+    // Every account keeps its own floor plan.
+    assert.equal((await request<{ definition: unknown }>('/workspace', 200, undefined, admin.token)).definition, null);
+    await request('/workspace', 200, fixtures, admin.token);
+    const saved = await request<{ definition: { name: string } }>('/workspace', 200, undefined, admin.token);
+    assert.equal(saved.definition.name, fixtures.name);
+    assert.equal((await request<{ definition: unknown }>('/workspace', 200, undefined, viewer.token)).definition, null);
+    await request('/workspace', 403, fixtures, viewer.token);
+    await request('/workspace', 401);
 
   const open = await request<RunHistory>('/runs', 201, fixtures, admin.token);
   assert.equal(open.frames[0].second, 0);
@@ -189,8 +199,19 @@ test('Java, SQLite and HTTP cover rule chaining, delayed sampling, replay, auth 
   await request('/auth/session', 401, undefined, oldToken);
   await request('/auth/signin', 401, { email: admin.email, password: 'initial-dev-admin-only' });
 
+  // A new render engine is only saved; the server that is running keeps the one it started with.
+  type Modes = { mode: string; selected: string };
+  const recorded = await request('/render/vulkan/status', 200, undefined, admin.token);
+  if (recorded) {
+    assert.deepEqual(await request<Modes>('/settings/render-mode', 200, { mode: 'vulkan' }, admin.token),
+      { mode: 'three_js', selected: 'vulkan' });
+  }
   await server.stop();
   server = await start();
+  if (recorded) {
+    assert.deepEqual(await request<Modes>('/settings/render-mode', 200, undefined, admin.token),
+      { mode: 'vulkan', selected: 'vulkan' });
+  }
   const persisted = await request<RunHistory>('/runs/' + open.run.id, 200, undefined, admin.token);
   assert.deepEqual(persisted.frames[1], frame);
   const resumed = await request<RunHistory>('/runs/' + open.run.id + '/step', 200, { fromSecond: 5 }, admin.token);

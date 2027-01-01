@@ -43,29 +43,27 @@ test('Studio signs in, edits a blueprint, runs Java, animates 3D and replays sav
   await expect(page.getByTestId('room-count')).toHaveText(String(beforeRooms + 1));
   await page.getByRole('button', { name: /: Robot Vacuum$/ }).click();
   await page.getByRole('button', { name: /: Smart Speaker$/ }).click();
-  await expect(page.getByTestId('device-count')).toHaveText(String(beforeDevices + 2));
+  await page.getByRole('button', { name: /: Music System$/ }).click();
+  await expect(page.getByTestId('device-count')).toHaveText(String(beforeDevices + 3));
 
   await page.getByTestId('nav-devices').click();
   const probe = page.getByLabel('Sensor delay: Living Thermistor T1', { exact: true });
   await expect(probe).toBeVisible();
   await probe.fill('2');
   await expect(probe).toHaveValue('2');
-  const speaker = page.getByRole('combobox', { name: 'Audio device', exact: true });
-  const firstSpeaker = speaker.locator('option').nth(1);
-  await speaker.selectOption((await firstSpeaker.getAttribute('value'))!);
-  const tracks = page.getByRole('combobox', { name: 'Track', exact: true });
-  const track = tracks.locator('option', { hasText: 'studio-chime.wav' });
-  await tracks.selectOption((await track.getAttribute('value'))!);
-  const play = page.getByRole('button', { name: 'Play music', exact: true });
-  await expect(play).toBeEnabled();
-  const audio = page.locator('audio');
-  await audio.evaluate(node => node.addEventListener('play', () => { node.dataset.played = 'yes'; }, { once: true }));
-  await play.click();
-  await expect(audio).toHaveAttribute('data-played', 'yes');
-  await page.getByLabel('Volume', { exact: true }).fill('0.3');
-  await expect.poll(() => audio.evaluate(node => (node as HTMLAudioElement).volume)).toBeCloseTo(.3);
+  // Only the music system is controlled; the speaker just outputs it, also after being offline.
+  const speaker = page.getByRole('row').filter({ hasText: 'Smart Speaker' }).first();
+  await expect(speaker.getByRole('button', { name: /^(Play|Pause):/ })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Play: .*Music System/ }).first().click();
+  await expect(speaker).toContainText('Playing', { timeout: 15_000 });
+  await speaker.getByRole('checkbox').uncheck();
+  await expect(speaker).toContainText('Offline');
+  await speaker.getByRole('checkbox').check();
+  await expect(speaker).toContainText('Online');
+  await expect(speaker).toContainText('Playing', { timeout: 15_000 });
 
   const javaResponse = page.waitForResponse(response => /\/api\/runs\/[^/]+\/step$/.test(response.url()), { timeout: 15_000 });
+  await page.getByRole('button', { name: '5x', exact: true }).click();
   await page.getByTestId('toggle-run-btn').click();
   const advanced = await javaResponse;
   const result = await advanced.json();
@@ -83,12 +81,25 @@ test('Studio signs in, edits a blueprint, runs Java, animates 3D and replays sav
   await page.getByTestId('toggle-run-btn').click();
 
   if (!health.vulkanDevice.includes('not recorded')) {
-    await page.getByRole('tab', { name: /Java Vulkan Pipeline/ }).click();
-    await page.getByRole('button', { name: 'Check Vulkan test', exact: true }).click();
-    await expect(page.getByText(/ERROR 0/)).toBeVisible();
-    await page.getByRole('button', { name: 'Render native Vulkan frame', exact: true }).click();
-    await expect(page.getByRole('img', { name: 'Room rendered by the Java Vulkan engine' })).toBeVisible();
+    const selectEngine = async (mode: 'three_js' | 'vulkan') => {
+      await page.getByTestId('open-settings-btn').click();
+      await page.getByTestId('render-mode-option-' + mode).click();
+      await expect(page.getByTestId('render-mode-option-' + mode)).toHaveAttribute('aria-pressed', 'true');
+      // Saved only: the running server keeps its engine until the application is restarted.
+      await expect(page.getByTestId('render-mode-state')).toContainText('Running now: Three.js');
+      await page.getByTestId('settings-close-btn').click();
+    };
+    await selectEngine('vulkan');
+    await expect(viewport).toBeVisible();
+    await selectEngine('three_js');
   }
+
+  await page.getByRole('button', { name: 'Pipeline', exact: true }).click();
+  const pipeline = page.getByRole('dialog', { name: 'Simulation pipeline' });
+  await expect(pipeline.getByRole('combobox', { name: 'Controller', exact: true })).toHaveValue('proportional');
+  await pipeline.getByRole('combobox', { name: 'Controller', exact: true }).selectOption('hysteresis');
+  await expect(pipeline.getByRole('combobox', { name: 'Controller', exact: true })).toHaveValue('hysteresis');
+  await pipeline.getByRole('button', { name: 'Close', exact: true }).click();
 
   await page.getByRole('button', { name: 'Experiments', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Experiments and energy' })).toBeVisible();
@@ -98,7 +109,7 @@ test('Studio signs in, edits a blueprint, runs Java, animates 3D and replays sav
   await expect(page.getByLabel(/Replay time/)).toHaveValue('0');
   await page.getByRole('button', { name: 'Show frame in 3D', exact: true }).click();
   await expect(viewport).toBeVisible();
-  await expect(page.getByTestId('sim-tick')).toContainText('0');
+  await expect(page.getByTestId('sim-clock')).toContainText('00:00:00');
 
   expect(issues, issues.join('\n')).toEqual([]);
   if (driverWarnings.length) {
