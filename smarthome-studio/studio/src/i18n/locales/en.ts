@@ -7,10 +7,10 @@ export const en: TranslationBundle = {
     appTitle: 'Smart Home Simulation Studio',
   },
   nav: {
-    [StudioModule.BLUEPRINT]: 'Blueprint',
+    [StudioModule.BLUEPRINT]: 'Floor Plan',
     [StudioModule.DEVICES]: 'Devices',
-    [StudioModule.AUTOMATION]: 'Automation',
-    [StudioModule.PHYSICS]: '3D & Physics',
+    [StudioModule.AUTOMATION]: 'Products',
+    [StudioModule.PHYSICS]: '3D View',
     [StudioModule.BENCHMARKS]: 'Benchmarks',
     runSimulation: 'Run Simulation',
     pauseSimulation: 'Pause Simulation',
@@ -20,7 +20,7 @@ export const en: TranslationBundle = {
     simTime: 'Sim Time',
     tick: 'Tick',
     step: 'Step',
-    stepTitle: 'Advance 1 simulation tick (30s)',
+    stepTitle: 'Advance 1 simulation tick (5s)',
     reset: 'Reset',
     resetTitle: 'Reset simulation state',
     javaConnected: 'Java Engine Connected',
@@ -87,7 +87,7 @@ export const en: TranslationBundle = {
     },
     rendering: {
       sectionTitle: 'Rendering Engine',
-      sectionDesc: 'Choose the native engine that drives the 3D & Physics stage. Switching engines restarts the Studio server so only one engine ever runs.',
+      sectionDesc: 'Choose the engine that drives the 3D & Physics stage. The change takes effect after you restart the application.',
       threeJs: {
         name: 'Three.js',
         desc: 'WebGL2 renderer, runs on any GPU.',
@@ -97,8 +97,6 @@ export const en: TranslationBundle = {
         desc: 'Native Java Vulkan pipeline, requires a passed host capability test.',
       },
       vulkanUnavailable: 'Host Vulkan validation not recorded on this machine yet.',
-      restarting: 'Restarting Studio…',
-      restartError: 'Restart failed. Reload the page manually.',
     },
     languageSectionTitle: 'Interface, Chatbot Rules & Localization',
     languageSectionDesc:

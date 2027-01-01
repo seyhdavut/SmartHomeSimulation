@@ -9,8 +9,8 @@ export const fr: TranslationBundle = {
   nav: {
     [StudioModule.BLUEPRINT]: 'Plan',
     [StudioModule.DEVICES]: 'Appareils',
-    [StudioModule.AUTOMATION]: 'Automatisation',
-    [StudioModule.PHYSICS]: '3D & Physique',
+    [StudioModule.AUTOMATION]: 'Produits',
+    [StudioModule.PHYSICS]: 'Vue 3D',
     [StudioModule.BENCHMARKS]: 'Benchmarks',
     runSimulation: 'Lancer Simulation',
     pauseSimulation: 'Pause Simulation',
@@ -20,7 +20,7 @@ export const fr: TranslationBundle = {
     simTime: 'Temps Sim.',
     tick: 'Tick',
     step: 'Pas',
-    stepTitle: 'Avancer d’un tick de simulation (30s)',
+    stepTitle: 'Avancer d’un tick de simulation (5s)',
     reset: 'Réinitialiser',
     resetTitle: 'Réinitialiser l’état de simulation',
     javaConnected: 'Moteur Java Connecté',
@@ -87,7 +87,7 @@ export const fr: TranslationBundle = {
     },
     rendering: {
       sectionTitle: 'Moteur de Rendu',
-      sectionDesc: "Choisissez le moteur natif qui pilote l'écran 3D & Physique. Changer de moteur redémarre le serveur Studio afin qu'un seul moteur tourne à la fois.",
+      sectionDesc: 'Choisissez le moteur de la vue 3D et physique. Le changement s’applique après le redémarrage de l’application.',
       threeJs: {
         name: 'Three.js',
         desc: 'Rendu WebGL2, fonctionne sur tout GPU.',
@@ -97,8 +97,6 @@ export const fr: TranslationBundle = {
         desc: 'Pipeline Vulkan natif en Java, nécessite un test de capacité hôte réussi.',
       },
       vulkanUnavailable: "La validation Vulkan n'a pas encore été enregistrée sur cette machine.",
-      restarting: 'Redémarrage de Studio…',
-      restartError: 'Échec du redémarrage. Rechargez la page manuellement.',
     },
     languageSectionTitle: 'Interface, Règles Chatbot & Localisation',
     languageSectionDesc:

@@ -9,8 +9,8 @@ export const ja: TranslationBundle = {
   nav: {
     [StudioModule.BLUEPRINT]: '間取り図',
     [StudioModule.DEVICES]: 'デバイス',
-    [StudioModule.AUTOMATION]: '自動化',
-    [StudioModule.PHYSICS]: '3D・物理',
+    [StudioModule.AUTOMATION]: '製品',
+    [StudioModule.PHYSICS]: '3Dビュー',
     [StudioModule.BENCHMARKS]: 'ベンチマーク',
     runSimulation: 'シミュレーション開始',
     pauseSimulation: '一時停止',
@@ -20,7 +20,7 @@ export const ja: TranslationBundle = {
     simTime: '仮想時間',
     tick: 'ティック',
     step: '1ステップ',
-    stepTitle: '1シミュレーションティック (30秒) 進める',
+    stepTitle: '1シミュレーションティック (5秒) 進める',
     reset: 'リセット',
     resetTitle: 'シミュレーション状態を初期化',
     javaConnected: 'Javaエンジン接続済み',
@@ -83,7 +83,7 @@ export const ja: TranslationBundle = {
     },
     rendering: {
       sectionTitle: 'レンダリングエンジン',
-      sectionDesc: '3D・物理画面を駆動するネイティブエンジンを選択します。エンジンを切り替えると Studio サーバーが再起動し、常に1つのエンジンのみが動作します。',
+      sectionDesc: '3D と物理ビューで使うエンジンを選択します。変更はアプリを再起動すると反映されます。',
       threeJs: {
         name: 'Three.js',
         desc: 'WebGL2 レンダラー。あらゆる GPU で動作します。',
@@ -93,8 +93,6 @@ export const ja: TranslationBundle = {
         desc: 'ネイティブ Java Vulkan パイプライン。ホストの能力テスト合格が必要です。',
       },
       vulkanUnavailable: 'このマシンではまだ Vulkan 検証が記録されていません。',
-      restarting: 'Studio を再起動しています…',
-      restartError: '再起動に失敗しました。ページを手動で再読み込みしてください。',
     },
     languageSectionTitle: 'UI・チャットボット規則・多言語化',
     languageSectionDesc:

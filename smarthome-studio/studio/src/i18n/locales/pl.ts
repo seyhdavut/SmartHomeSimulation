@@ -9,8 +9,8 @@ export const pl: TranslationBundle = {
   nav: {
     [StudioModule.BLUEPRINT]: 'Plan',
     [StudioModule.DEVICES]: 'Urządzenia',
-    [StudioModule.AUTOMATION]: 'Automatyka',
-    [StudioModule.PHYSICS]: '3D i Fizyka',
+    [StudioModule.AUTOMATION]: 'Produkty',
+    [StudioModule.PHYSICS]: 'Widok 3D',
     [StudioModule.BENCHMARKS]: 'Testy',
     runSimulation: 'Uruchom symulację',
     pauseSimulation: 'Wstrzymaj symulację',
@@ -20,7 +20,7 @@ export const pl: TranslationBundle = {
     simTime: 'Czas sym.',
     tick: 'Krok',
     step: 'Krok +1',
-    stepTitle: 'Przesuń symulację o 1 krok (30 s)',
+    stepTitle: 'Przesuń symulację o 1 krok (5 s)',
     reset: 'Resetuj',
     resetTitle: 'Przywróć domyślny stan symulacji',
     javaConnected: 'Silnik Java połączony',
@@ -87,7 +87,7 @@ export const pl: TranslationBundle = {
     },
     rendering: {
       sectionTitle: 'Silnik Renderowania',
-      sectionDesc: 'Wybierz natywny silnik napędzający ekran 3D i Fizyki. Zmiana silnika restartuje serwer Studio, więc działa tylko jeden silnik naraz.',
+      sectionDesc: 'Wybierz silnik widoku 3D i fizyki. Zmiana działa po ponownym uruchomieniu aplikacji.',
       threeJs: {
         name: 'Three.js',
         desc: 'Renderer WebGL2, działa na każdym GPU.',
@@ -97,8 +97,6 @@ export const pl: TranslationBundle = {
         desc: 'Natywny potok Vulkan w Javie, wymaga zaliczonego testu hosta.',
       },
       vulkanUnavailable: 'Walidacja Vulkan nie została jeszcze zarejestrowana na tej maszynie.',
-      restarting: 'Restartowanie Studio…',
-      restartError: 'Restart nie powiódł się. Odśwież stronę ręcznie.',
     },
     languageSectionTitle: 'Interfejs, Reguły Chatbota i Język',
     languageSectionDesc:
