@@ -13,7 +13,7 @@ Bu proje, akıllı ev cihazı ve otomasyon algoritmalarını sanal bir kat plan�
 | Java | Fizik, sensör, kural ve hareket hesaplarını yapar. | [StudioWorker](../SmartHomeSimulation/src/main/java/smarthome/web/StudioWorker.java), [ExperimentRunner](../SmartHomeSimulation/src/main/java/smarthome/web/ExperimentRunner.java) |
 | SQLite | Deney tanımını, durum kayıtlarını, örnekleri ve hesapları saklar. | [Şema](../studio/server/database.ts), [deney deposu](../studio/server/runRepository.ts) |
 | Three.js / WebGL2 | Canlı sahneyi tarayıcıda çizer ve Java’dan dönen konumları gösterir. | [ThreeRenderPipeline](../studio/src/components/ThreeRenderPipeline.tsx) |
-| LWJGL / Vulkan | Kayıtlı bir odanın sunucu taraflı PNG önizlemesini compute shader ile üretir. | [GpuPreview](../SmartHomeSimulation/src/vulkan/java/smarthome/render/GpuPreview.java), [room.comp](../SmartHomeSimulation/shaders/room.comp) |
+| LWJGL / Vulkan | Evin sunucu taraflı canlı görüntüsünü compute shader ile üretir. | [RenderWorker](../../smarthome-engine/src/vulkan/java/smarthome/render/RenderWorker.java), [house.comp](../../smarthome-engine/shaders/house.comp) |
 
 **Başlatma sırası.** `start.bat` PowerShell başlatıcısını çağırır. Başlatıcı JDK’yı bulur, Java motorunu ve gerektiğinde Vulkan shader’ını derler, Studio bağımlılıklarını kontrol eder ve web sunucusunu açar. Varsayılan adres `127.0.0.1:3000`. İlk sağlık isteğinde Express Java işçisini başlatır.
 
