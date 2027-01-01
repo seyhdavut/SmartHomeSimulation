@@ -9,8 +9,8 @@ export const pt: TranslationBundle = {
   nav: {
     [StudioModule.BLUEPRINT]: 'Planta',
     [StudioModule.DEVICES]: 'Dispositivos',
-    [StudioModule.AUTOMATION]: 'Automação',
-    [StudioModule.PHYSICS]: '3D e Física',
+    [StudioModule.AUTOMATION]: 'Produtos',
+    [StudioModule.PHYSICS]: 'Vista 3D',
     [StudioModule.BENCHMARKS]: 'Benchmarks',
     runSimulation: 'Iniciar Simulação',
     pauseSimulation: 'Pausar Simulação',
@@ -20,7 +20,7 @@ export const pt: TranslationBundle = {
     simTime: 'Tempo Sim.',
     tick: 'Tick',
     step: 'Passo',
-    stepTitle: 'Avançar 1 tick de simulação (30s)',
+    stepTitle: 'Avançar 1 tick de simulação (5s)',
     reset: 'Redefinir',
     resetTitle: 'Redefinir estado da simulação',
     javaConnected: 'Motor Java Conectado',
@@ -87,7 +87,7 @@ export const pt: TranslationBundle = {
     },
     rendering: {
       sectionTitle: 'Motor de Renderização',
-      sectionDesc: 'Escolha o motor nativo que conduz a tela 3D e Física. Trocar de motor reinicia o servidor do Studio para que apenas um motor rode por vez.',
+      sectionDesc: 'Escolha o motor da vista 3D e física. A alteração é aplicada após reiniciar a aplicação.',
       threeJs: {
         name: 'Three.js',
         desc: 'Renderizador WebGL2, roda em qualquer GPU.',
@@ -97,8 +97,6 @@ export const pt: TranslationBundle = {
         desc: 'Pipeline nativo Java Vulkan, requer um teste de capacidade do host aprovado.',
       },
       vulkanUnavailable: 'A validação do Vulkan ainda não foi registrada nesta máquina.',
-      restarting: 'Reiniciando o Studio…',
-      restartError: 'Falha ao reiniciar. Recarregue a página manualmente.',
     },
     languageSectionTitle: 'Interface, Regras do Chatbot e Localização',
     languageSectionDesc:

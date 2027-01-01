@@ -9,8 +9,8 @@ export const de: TranslationBundle = {
   nav: {
     [StudioModule.BLUEPRINT]: 'Grundriss',
     [StudioModule.DEVICES]: 'Geräte',
-    [StudioModule.AUTOMATION]: 'Automatisierung',
-    [StudioModule.PHYSICS]: '3D & Physik',
+    [StudioModule.AUTOMATION]: 'Produkte',
+    [StudioModule.PHYSICS]: '3D-Ansicht',
     [StudioModule.BENCHMARKS]: 'Benchmarks',
     runSimulation: 'Simulation Starten',
     pauseSimulation: 'Simulation Pausieren',
@@ -20,7 +20,7 @@ export const de: TranslationBundle = {
     simTime: 'Sim-Zeit',
     tick: 'Tick',
     step: 'Schritt',
-    stepTitle: '1 Simulationstick (30s) weiterschalten',
+    stepTitle: '1 Simulationstick (5s) weiterschalten',
     reset: 'Zurücksetzen',
     resetTitle: 'Simulationszustand zurücksetzen',
     javaConnected: 'Java-Engine Verbunden',
@@ -87,7 +87,7 @@ export const de: TranslationBundle = {
     },
     rendering: {
       sectionTitle: 'Render-Engine',
-      sectionDesc: 'Wähle die native Engine für die 3D- & Physik-Ansicht. Ein Wechsel startet den Studio-Server neu, sodass stets nur eine Engine läuft.',
+      sectionDesc: 'Wählen Sie die Engine für die 3D- und Physikansicht. Die Änderung gilt nach einem Neustart der Anwendung.',
       threeJs: {
         name: 'Three.js',
         desc: 'WebGL2-Renderer, läuft auf jeder GPU.',
@@ -97,8 +97,6 @@ export const de: TranslationBundle = {
         desc: 'Native Java-Vulkan-Pipeline, erfordert einen bestandenen Host-Fähigkeitstest.',
       },
       vulkanUnavailable: 'Auf diesem Rechner wurde noch keine Vulkan-Validierung erfasst.',
-      restarting: 'Studio wird neu gestartet…',
-      restartError: 'Neustart fehlgeschlagen. Seite manuell neu laden.',
     },
     languageSectionTitle: 'Oberfläche, Chatbot-Regeln & Lokalisierung',
     languageSectionDesc:

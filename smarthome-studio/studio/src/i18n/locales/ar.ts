@@ -9,8 +9,8 @@ export const ar: TranslationBundle = {
   nav: {
     [StudioModule.BLUEPRINT]: 'المخطط',
     [StudioModule.DEVICES]: 'الأجهزة',
-    [StudioModule.AUTOMATION]: 'الأتمتة',
-    [StudioModule.PHYSICS]: 'ثلاثي الأبعاد والفيزياء',
+    [StudioModule.AUTOMATION]: 'المنتجات',
+    [StudioModule.PHYSICS]: 'عرض ثلاثي الأبعاد',
     [StudioModule.BENCHMARKS]: 'المعايير',
     runSimulation: 'تشغيل المحاكاة',
     pauseSimulation: 'إيقاف مؤقت',
@@ -20,7 +20,7 @@ export const ar: TranslationBundle = {
     simTime: 'زمن المحاكاة',
     tick: 'دورة',
     step: 'خطوة',
-    stepTitle: 'تقديم دورة محاكاة واحدة (30 ثانية)',
+    stepTitle: 'تقديم دورة محاكاة واحدة (5 ثانية)',
     reset: 'إعادة ضبط',
     resetTitle: 'إعادة ضبط حالة المحاكاة',
     javaConnected: 'محرك Java متصل',
@@ -83,7 +83,7 @@ export const ar: TranslationBundle = {
     },
     rendering: {
       sectionTitle: 'محرك العرض',
-      sectionDesc: 'اختر المحرك الأصلي الذي يشغّل شاشة الأبعاد الثلاثية والفيزياء. تبديل المحرك يعيد تشغيل خادم Studio بحيث يعمل محرك واحد فقط في كل مرة.',
+      sectionDesc: 'اختر المحرك الذي يشغّل عرض ثلاثي الأبعاد والفيزياء. يُطبَّق التغيير بعد إعادة تشغيل التطبيق.',
       threeJs: {
         name: 'Three.js',
         desc: 'عارض WebGL2، يعمل على أي كرت رسومات.',
@@ -93,8 +93,6 @@ export const ar: TranslationBundle = {
         desc: 'خط أنابيب Vulkan الأصلي في جافا، يتطلب اجتياز اختبار قدرة المضيف.',
       },
       vulkanUnavailable: 'لم يتم تسجيل التحقق من Vulkan على هذا الجهاز بعد.',
-      restarting: 'جارٍ إعادة تشغيل Studio…',
-      restartError: 'فشلت إعادة التشغيل. أعد تحميل الصفحة يدويًا.',
     },
     languageSectionTitle: 'الواجهة وقواعد المساعد والترجمة',
     languageSectionDesc:

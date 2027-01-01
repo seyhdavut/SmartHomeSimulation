@@ -9,8 +9,8 @@ export const ru: TranslationBundle = {
   nav: {
     [StudioModule.BLUEPRINT]: 'План',
     [StudioModule.DEVICES]: 'Устройства',
-    [StudioModule.AUTOMATION]: 'Автоматика',
-    [StudioModule.PHYSICS]: '3D и Физика',
+    [StudioModule.AUTOMATION]: 'Товары',
+    [StudioModule.PHYSICS]: '3D-вид',
     [StudioModule.BENCHMARKS]: 'Тесты',
     runSimulation: 'Запустить симуляцию',
     pauseSimulation: 'Пауза симуляции',
@@ -20,7 +20,7 @@ export const ru: TranslationBundle = {
     simTime: 'Время сим.',
     tick: 'Шаг',
     step: 'Шаг +1',
-    stepTitle: 'Продвинуть симуляцию на 1 шаг (30 с)',
+    stepTitle: 'Продвинуть симуляцию на 1 шаг (5 с)',
     reset: 'Сброс',
     resetTitle: 'Сбросить состояние симуляции',
     javaConnected: 'Движок Java подключен',
@@ -87,7 +87,7 @@ export const ru: TranslationBundle = {
     },
     rendering: {
       sectionTitle: 'Движок рендеринга',
-      sectionDesc: 'Выберите нативный движок для экрана 3D и физики. Переключение перезапускает сервер Studio, поэтому одновременно работает только один движок.',
+      sectionDesc: 'Выберите движок для 3D-вида и физики. Изменение вступает в силу после перезапуска приложения.',
       threeJs: {
         name: 'Three.js',
         desc: 'Рендерер WebGL2, работает на любом GPU.',
@@ -97,8 +97,6 @@ export const ru: TranslationBundle = {
         desc: 'Нативный Java Vulkan-конвейер, требует пройденного теста хоста.',
       },
       vulkanUnavailable: 'Проверка Vulkan на этой машине ещё не зафиксирована.',
-      restarting: 'Перезапуск Studio…',
-      restartError: 'Перезапуск не удался. Обновите страницу вручную.',
     },
     languageSectionTitle: 'Интерфейс, правила чат-бота и локализация',
     languageSectionDesc:
