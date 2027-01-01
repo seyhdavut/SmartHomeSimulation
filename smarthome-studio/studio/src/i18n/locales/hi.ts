@@ -9,8 +9,8 @@ export const hi: TranslationBundle = {
   nav: {
     [StudioModule.BLUEPRINT]: 'ब्लूप्रिंट',
     [StudioModule.DEVICES]: 'डिवाइस',
-    [StudioModule.AUTOMATION]: 'ऑटोमेशन',
-    [StudioModule.PHYSICS]: '3D और भौतिकी',
+    [StudioModule.AUTOMATION]: 'उत्पाद',
+    [StudioModule.PHYSICS]: '3D दृश्य',
     [StudioModule.BENCHMARKS]: 'बेंचमार्क',
     runSimulation: 'सिमुलेशन चलाएँ',
     pauseSimulation: 'सिमुलेशन रोकें',
@@ -20,7 +20,7 @@ export const hi: TranslationBundle = {
     simTime: 'सिम समय',
     tick: 'टिक',
     step: 'स्टेप',
-    stepTitle: '1 सिमुलेशन टिक (30s) आगे बढ़ाएँ',
+    stepTitle: '1 सिमुलेशन टिक (5s) आगे बढ़ाएँ',
     reset: 'रीसेट',
     resetTitle: 'सिमुलेशन स्थिति रीसेट करें',
     javaConnected: 'Java इंजन कनेक्टेड',
@@ -83,7 +83,7 @@ export const hi: TranslationBundle = {
     },
     rendering: {
       sectionTitle: 'रेंडरिंग इंजन',
-      sectionDesc: '3D और फिजिक्स स्क्रीन चलाने वाला नेटिव इंजन चुनें। इंजन बदलने पर Studio सर्वर पुनः आरंभ होता है ताकि एक समय में केवल एक ही इंजन चले।',
+      sectionDesc: '3D और भौतिकी दृश्य चलाने वाला इंजन चुनें। बदलाव ऐप को दोबारा शुरू करने पर लागू होता है।',
       threeJs: {
         name: 'Three.js',
         desc: 'WebGL2 रेंडरर, किसी भी GPU पर चलता है।',
@@ -93,8 +93,6 @@ export const hi: TranslationBundle = {
         desc: 'नेटिव Java Vulkan पाइपलाइन, होस्ट क्षमता परीक्षण उत्तीर्ण होना आवश्यक है।',
       },
       vulkanUnavailable: 'इस मशीन पर अभी तक Vulkan सत्यापन दर्ज नहीं हुआ है।',
-      restarting: 'Studio पुनः आरंभ हो रहा है…',
-      restartError: 'पुनः आरंभ विफल रहा। पृष्ठ को मैन्युअल रूप से रीलोड करें।',
     },
     languageSectionTitle: 'इंटरफ़ेस, चैटबॉट नियम और स्थानीयकरण',
     languageSectionDesc:

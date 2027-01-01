@@ -9,8 +9,8 @@ export const tr: TranslationBundle = {
   nav: {
     [StudioModule.BLUEPRINT]: 'Plan Çizimi',
     [StudioModule.DEVICES]: 'Cihazlar',
-    [StudioModule.AUTOMATION]: 'Otomasyon',
-    [StudioModule.PHYSICS]: '3B ve Fizik',
+    [StudioModule.AUTOMATION]: 'Ürünler',
+    [StudioModule.PHYSICS]: '3B Görünüm',
     [StudioModule.BENCHMARKS]: 'Kıyaslama',
     runSimulation: 'Simülasyonu Başlat',
     pauseSimulation: 'Simülasyonu Duraklat',
@@ -20,7 +20,7 @@ export const tr: TranslationBundle = {
     simTime: 'Sim. Süresi',
     tick: 'Adım',
     step: 'İlerle',
-    stepTitle: '1 simülasyon adımı ilerlet (30 sn)',
+    stepTitle: '1 simülasyon adımı ilerlet (5 sn)',
     reset: 'Sıfırla',
     resetTitle: 'Simülasyon durumunu sıfırla',
     javaConnected: 'Java Motoru Bağlı',
@@ -87,7 +87,7 @@ export const tr: TranslationBundle = {
     },
     rendering: {
       sectionTitle: 'Render Motoru',
-      sectionDesc: '3D & Fizik ekranını süren yerel motoru seçin. Motor değiştirildiğinde Studio sunucusu yeniden başlar, böylece aynı anda yalnızca bir motor çalışır.',
+      sectionDesc: '3D & Fizik ekranını süren motoru seçin. Değişiklik uygulama yeniden başlatılınca geçerli olur.',
       threeJs: {
         name: 'Three.js',
         desc: "WebGL2 tabanlı render, her GPU'da çalışır.",
@@ -97,8 +97,6 @@ export const tr: TranslationBundle = {
         desc: 'Yerel Java Vulkan hattı, hostta geçilmiş bir yetenek testi gerektirir.',
       },
       vulkanUnavailable: 'Bu makinede Vulkan doğrulaması henüz kaydedilmedi.',
-      restarting: 'Studio yeniden başlatılıyor…',
-      restartError: 'Yeniden başlatma başarısız oldu. Sayfayı elle yenileyin.',
     },
     languageSectionTitle: 'Arayüz, Sohbet Botu Kuralları ve Yerelleştirme',
     languageSectionDesc:
@@ -286,6 +284,12 @@ export const tr: TranslationBundle = {
       [DeviceType.HYGROMETER]: 'Nem Ölçer',
       [DeviceType.OCCUPANCY_RADAR]: 'mmWave Radar',
       [DeviceType.POWER_METER]: 'Güç Ölçer',
+      [DeviceType.LUX_SENSOR]: 'Işık Ölçer',
+      [DeviceType.ROBOT_VACUUM]: 'Robot Süpürge',
+      [DeviceType.SMART_SPEAKER]: 'Akıllı Hoparlör',
+      [DeviceType.MUSIC_SYSTEM]: 'Müzik Sistemi',
+      [DeviceType.WIFI_ROUTER]: 'Wi-Fi Yönlendirici',
+      [DeviceType.SOUND_METER]: 'Ses Ölçer (dB)',
     },
   },
   automation: {

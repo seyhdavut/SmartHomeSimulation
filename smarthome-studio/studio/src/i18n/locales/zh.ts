@@ -9,8 +9,8 @@ export const zh: TranslationBundle = {
   nav: {
     [StudioModule.BLUEPRINT]: '平面图',
     [StudioModule.DEVICES]: '设备',
-    [StudioModule.AUTOMATION]: '自动化',
-    [StudioModule.PHYSICS]: '3D与物理',
+    [StudioModule.AUTOMATION]: '产品',
+    [StudioModule.PHYSICS]: '3D视图',
     [StudioModule.BENCHMARKS]: '基准测试',
     runSimulation: '运行仿真',
     pauseSimulation: '暂停仿真',
@@ -20,7 +20,7 @@ export const zh: TranslationBundle = {
     simTime: '仿真时间',
     tick: '步数',
     step: '单步',
-    stepTitle: '推进 1 个仿真步长（30秒）',
+    stepTitle: '推进 1 个仿真步长（5秒）',
     reset: '重置',
     resetTitle: '重置仿真状态',
     javaConnected: 'Java 引擎已连接',
@@ -83,7 +83,7 @@ export const zh: TranslationBundle = {
     },
     rendering: {
       sectionTitle: '渲染引擎',
-      sectionDesc: '选择驱动 3D 与物理界面的原生引擎。切换引擎会重启 Studio 服务器，确保同一时间只运行一个引擎。',
+      sectionDesc: '选择 3D 与物理视图使用的引擎。更改在重启应用后生效。',
       threeJs: {
         name: 'Three.js',
         desc: 'WebGL2 渲染器，可在任意 GPU 上运行。',
@@ -93,8 +93,6 @@ export const zh: TranslationBundle = {
         desc: '原生 Java Vulkan 管线，需要通过主机能力测试。',
       },
       vulkanUnavailable: '此主机尚未记录 Vulkan 验证结果。',
-      restarting: '正在重启 Studio…',
-      restartError: '重启失败，请手动刷新页面。',
     },
     languageSectionTitle: '界面、聊天机器人规则与本地化',
     languageSectionDesc:
